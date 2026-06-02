@@ -14,11 +14,15 @@ import Constants from "expo-constants";
 const REVENUECAT_CONFIG = {
   apiKey:
     Platform.select({
-      android: Constants.expoConfig?.extra?.revenueCatGoogleApiKey,
-      ios: Constants.expoConfig?.extra?.revenueCatIosApiKey,
+      android:
+        process.env.REVENUECAT_GOOGLE_API_KEY ||
+        Constants.expoConfig?.extra?.revenueCatGoogleApiKey,
+      ios:
+        process.env.REVENUECAT_IOS_API_KEY ||
+        Constants.expoConfig?.extra?.revenueCatIosApiKey,
       default: "",
     }) || "",
-  entitlementIds: ["drowse Pro", "lifetime", "monthly", "yearly"],
+  entitlementIds: ["pro"], // Update to match your RevenueCat entitlement name
 };
 
 // Helper to check if API key is valid
@@ -31,9 +35,8 @@ const isValidApiKey = (key: string): boolean => {
 
 // Product identifiers for your offerings (from RevenueCat dashboard)
 export const PRODUCT_IDENTIFIERS = {
-  monthly: "monthly",
-  lifetime: "lifetime",
-  // yearly: "yearly", // Add this if you create a yearly product
+  monthly: "drowse_pro:monthly",
+  yearly: "drowse_pro:yearly",
 };
 
 interface RevenueCatContextType {
@@ -167,15 +170,22 @@ export const RevenueCatProvider = ({
             offeringsPromise,
             timeoutPromise,
           ]);
+          console.log("🔍 RevenueCat fetchedOfferings:", fetchedOfferings);
           const off = fetchedOfferings as any;
           if (off.current) {
             setOfferings(off.current);
+          } else {
+            console.warn(
+              "⚠️ No current offering found in fetchedOfferings.",
+              off,
+            );
           }
         } catch (offeringError) {
           // Offline mode: offerings will be null, but app continues to work
+        } finally {
+          // Always clear loading state after offerings attempt
+          setIsLoading(false);
         }
-
-        setIsLoading(false);
       } catch (error: any) {
         // Retry logic for API key errors
         if (
@@ -252,7 +262,7 @@ export const RevenueCatProvider = ({
     pkg: PurchasesPackage,
   ): Promise<{ success: boolean; error?: string }> => {
     try {
-      console.log("� Attempting purchase:", pkg.identifier);
+      console.log("🛒 Attempting purchase:", pkg.identifier);
       const { customerInfo: info } = await Purchases.purchasePackage(pkg);
       console.log("💳 Purchase completed, updating customer info...");
       console.log(

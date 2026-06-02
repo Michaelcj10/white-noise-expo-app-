@@ -28,12 +28,15 @@ export function PaywallModal({ visible, onClose }: PaywallModalProps) {
   const { isPro, offerings, purchasePackage, restorePurchases } =
     useRevenueCat();
   const [loading, setLoading] = useState(false);
-
-  // Force use of the 'drowseoffer' offering if available, else fallback to first available offering
-  const drowseOffering =
-    (offerings as any)?.drowseoffer ||
-    (offerings && Object.values(offerings)[0]);
-  const availablePackages = drowseOffering?.availablePackages || [];
+  const [error, setError] = useState<string | null>(null);
+  console.log("📦 PaywallModal offerings:", offerings?.identifier);
+  console.log(
+    "📦 availablePackages:",
+    offerings?.availablePackages?.map((p) => p.identifier),
+  );
+  // FIX: offerings from context is already the current PurchasesOffering object
+  // so we can access availablePackages directly
+  const availablePackages = offerings?.availablePackages || [];
 
   // Track when paywall is viewed
   useEffect(() => {
@@ -44,23 +47,32 @@ export function PaywallModal({ visible, onClose }: PaywallModalProps) {
 
   const handlePurchase = async (pkg: PurchasesPackage) => {
     setLoading(true);
+    setError(null);
     Analytics.trackPurchaseStarted(pkg.identifier, pkg.product.priceString);
-    const result = await purchasePackage(pkg);
-    setLoading(false);
-
-    if (result.success) {
-      Analytics.trackPurchaseCompleted(pkg.identifier, pkg.product.priceString);
-      showNotification(
-        "Welcome to Pro!",
-        "You now have access to all premium sounds, features, and an ad-free experience!",
-        "success",
-      );
-      onClose();
-    } else if (result.error && result.error !== "cancelled") {
-      Analytics.trackPurchaseFailed(pkg.identifier, result.error);
-      showNotification("Purchase Failed", result.error, "error");
-    } else {
-      Analytics.trackPurchaseFailed(pkg.identifier, "Purchase cancelled");
+    try {
+      const result = await purchasePackage(pkg);
+      if (result.success) {
+        Analytics.trackPurchaseCompleted(
+          pkg.identifier,
+          pkg.product.priceString,
+        );
+        showNotification(
+          "Welcome to Pro!",
+          "You now have access to all premium sounds, features, and an ad-free experience!",
+          "success",
+        );
+        onClose();
+      } else if (result.error && result.error !== "cancelled") {
+        Analytics.trackPurchaseFailed(pkg.identifier, result.error);
+        showNotification("Purchase Failed", result.error, "error");
+        setError(result.error);
+      } else {
+        Analytics.trackPurchaseFailed(pkg.identifier, "Purchase cancelled");
+      }
+    } catch (err: any) {
+      setError(err?.message || "Unknown error occurred");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -78,7 +90,9 @@ export function PaywallModal({ visible, onClose }: PaywallModalProps) {
   const handleClose = () => {
     Analytics.trackPaywallDismissed();
     onClose();
-  }; // Don't show paywall if already pro
+  };
+
+  // Don't show paywall if already pro
   if (isPro) {
     return null;
   }
@@ -117,8 +131,8 @@ export function PaywallModal({ visible, onClose }: PaywallModalProps) {
         <LinearGradient
           colors={
             isDark
-              ? ["#0a0a0a", "#1a1a2e", "#16213e", "#0f3460"]
-              : ["#f8f9ff", "#f0f4ff", "#e8f0ff", "#e0ecff"]
+              ? ["#0A0E1A", "#0F1628", "#141C2E", "#0A0E1A"]
+              : ["#f0f3fa", "#e8ecf7", "#e0e6f3", "#d9dfef"]
           }
           style={[
             styles.content,
@@ -143,7 +157,7 @@ export function PaywallModal({ visible, onClose }: PaywallModalProps) {
             {/* Header */}
             <View style={styles.header}>
               <View style={styles.badge}>
-                <Ionicons name="star" size={24} color="#FFD700" />
+                <Ionicons name="star" size={24} color="#6C7CE0" />
               </View>
               <Text style={[styles.title, { color: theme.text }]}>
                 Upgrade to Drowse Pro
@@ -161,7 +175,7 @@ export function PaywallModal({ visible, onClose }: PaywallModalProps) {
                     <Ionicons
                       name={feature.icon as any}
                       size={20}
-                      color="#8b5cf6"
+                      color="#6C7CE0"
                     />
                   </View>
                   <Text style={[styles.featureText, { color: theme.text }]}>
@@ -171,6 +185,21 @@ export function PaywallModal({ visible, onClose }: PaywallModalProps) {
               ))}
             </View>
 
+            {/* Error message */}
+            {error && (
+              <View
+                style={{
+                  marginBottom: 12,
+                  padding: 10,
+                  backgroundColor: "#fee",
+                  borderRadius: 8,
+                }}
+              >
+                <Text style={{ color: "#b00", textAlign: "center" }}>
+                  Error: {error}
+                </Text>
+              </View>
+            )}
             {/* Pricing */}
             {availablePackages.length > 0 ? (
               <View style={styles.pricingContainer}>
@@ -178,27 +207,21 @@ export function PaywallModal({ visible, onClose }: PaywallModalProps) {
                 <View style={styles.pricing}>
                   {availablePackages
                     .filter(
-                      (pkg: { identifier: string }) =>
-                        pkg.identifier === "drowse_pro:monthly" ||
-                        pkg.identifier === "drowse_pro:yearly",
+                      (pkg: PurchasesPackage) =>
+                        pkg.identifier === "$rc_monthly" ||
+                        pkg.identifier === "$rc_annual",
                     )
-                    .sort(
-                      (
-                        a: { identifier: string },
-                        b: { identifier: string },
-                      ) => {
-                        // Show yearly first, then monthly
-                        if (a.identifier === "drowse_pro:yearly") return -1;
-                        if (b.identifier === "drowse_pro:yearly") return 1;
-                        return 0;
-                      },
-                    )
+                    .sort((a: PurchasesPackage, b: PurchasesPackage) => {
+                      // Show yearly first, then monthly
+                      if (a.identifier === "$rc_annual") return -1;
+                      if (b.identifier === "$rc_annual") return 1;
+                      return 0;
+                    })
                     .map((pkg: PurchasesPackage) => {
-                      const isYearly = pkg.identifier === "drowse_pro:yearly";
+                      const isYearly = pkg.identifier === "$rc_annual";
                       // Calculate savings for yearly
                       const monthlyPkg = availablePackages.find(
-                        (p: { identifier: string }) =>
-                          p.identifier === "drowse_pro:monthly",
+                        (p: PurchasesPackage) => p.identifier === "$rc_monthly",
                       );
                       const monthlyCost = monthlyPkg?.product.price || 0;
                       const yearlyCost = pkg.product.price || 0;
@@ -250,8 +273,8 @@ export function PaywallModal({ visible, onClose }: PaywallModalProps) {
                 </View>
 
                 {/* Lifetime Option (Secondary CTA - Slightly Hidden) */}
-                {offerings?.availablePackages?.find(
-                  (pkg) => pkg.packageType === "LIFETIME",
+                {availablePackages.find(
+                  (pkg: PurchasesPackage) => pkg.packageType === "LIFETIME",
                 ) && (
                   <View style={styles.lifetimeSection}>
                     <Text
@@ -269,8 +292,9 @@ export function PaywallModal({ visible, onClose }: PaywallModalProps) {
                       ]}
                       onPress={() =>
                         handlePurchase(
-                          offerings?.availablePackages?.find(
-                            (pkg) => pkg.packageType === "LIFETIME",
+                          availablePackages.find(
+                            (pkg: PurchasesPackage) =>
+                              pkg.packageType === "LIFETIME",
                           )!,
                         )
                       }
@@ -295,8 +319,9 @@ export function PaywallModal({ visible, onClose }: PaywallModalProps) {
                             ]}
                           >
                             {
-                              offerings?.availablePackages?.find(
-                                (pkg) => pkg.packageType === "LIFETIME",
+                              availablePackages.find(
+                                (pkg: PurchasesPackage) =>
+                                  pkg.packageType === "LIFETIME",
                               )?.product.priceString
                             }
                             {" one-time"}
@@ -371,7 +396,7 @@ const styles = StyleSheet.create({
     width: 60,
     height: 60,
     borderRadius: 30,
-    backgroundColor: "rgba(139, 92, 246, 0.1)",
+    backgroundColor: "rgba(108, 124, 224, 0.1)",
     justifyContent: "center",
     alignItems: "center",
     marginBottom: 12,
@@ -397,7 +422,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: "rgba(139, 92, 246, 0.1)",
+    backgroundColor: "rgba(108, 124, 224, 0.1)",
     justifyContent: "center",
     alignItems: "center",
     marginRight: 12,
@@ -421,13 +446,13 @@ const styles = StyleSheet.create({
   },
   bestValueButton: {
     borderWidth: 2,
-    borderColor: "#FFD700",
+    borderColor: "#6C7CE0",
   },
   savingsBadge: {
     position: "absolute",
     top: -10,
     right: 10,
-    backgroundColor: "#10b981",
+    backgroundColor: "#7c6dd4",
     paddingHorizontal: 12,
     paddingVertical: 4,
     borderRadius: 12,

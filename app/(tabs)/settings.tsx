@@ -754,7 +754,7 @@ export default function SettingsScreen() {
             style={{
               flexDirection: "row",
               alignItems: "center",
-              backgroundColor: themeMode === "light" ? "#9b8fa8" : "#8b5cf6",
+              backgroundColor: themeMode === "light" ? "#8a9ae8" : "#6C7CE0",
               padding: 16,
               borderRadius: 12,
               marginTop: 16,

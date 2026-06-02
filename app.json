@@ -2,12 +2,10 @@
   "expo": {
     "name": "Drowse",
     "slug": "WhiteNoiseApp",
-    "version": "1.0.0",
+    "version": "1.0.5",
     "orientation": "portrait",
     "icon": "./assets/images/app-icon.png",
     "splash": {
-      "image": "./assets/images/splash.png",
-      "resizeMode": "contain",
       "backgroundColor": "#0A0903"
     },
     "scheme": "drowse",
@@ -16,35 +14,38 @@
     "ios": {
       "supportsTablet": true,
       "infoPlist": {
-        "UIBackgroundModes": ["audio"],
+        "UIBackgroundModes": [
+          "audio"
+        ],
         "ITSAppUsesNonExemptEncryption": false
       },
       "bundleIdentifier": "com.drowse.whitenoiseapp"
     },
     "android": {
       "package": "com.drowse.whitenoiseapp",
-      "versionCode": 13,
+      "versionCode": 33,
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-foreground.png",
         "backgroundColor": "#0A0903"
       },
       "edgeToEdgeEnabled": true,
       "playStoreUrl": "https://play.google.com/store/apps/details?id=com.drowse.whitenoiseapp",
-      "permissions": ["POST_NOTIFICATIONS", "FOREGROUND_SERVICE", "WAKE_LOCK"]
+      "permissions": [
+        "POST_NOTIFICATIONS",
+        "FOREGROUND_SERVICE",
+        "WAKE_LOCK"
+      ]
     },
     "web": {
       "bundler": "metro",
       "output": "static",
-      "favicon": "./assets/images/favicon.png"
+      "favicon": "./assets/favicon.svg"
     },
     "plugins": [
       "expo-router",
       [
         "expo-splash-screen",
         {
-          "image": "./assets/images/splash.png",
-          "imageWidth": 300,
-          "resizeMode": "contain",
           "backgroundColor": "#0A0903",
           "dark": {
             "backgroundColor": "#0A0903"

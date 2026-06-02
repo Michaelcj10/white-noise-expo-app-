@@ -13,10 +13,14 @@ if (Platform.OS === "ios") {
   TrackingTransparency = require("./trackingTransparency.web");
 }
 
-import { Mixpanel } from "mixpanel-react-native";
+let Mixpanel: any = null;
+const dynamicRequire = (name: string) => eval("require")(name);
+if (Platform.OS !== "web") {
+  Mixpanel = dynamicRequire("mixpanel-react-native").Mixpanel;
+}
 
 class AnalyticsService {
-  private mixpanel: Mixpanel | null = null;
+  private mixpanel: any | null = null;
   private initialized = false;
   private trackingAllowed = false;
 
@@ -55,6 +59,13 @@ class AnalyticsService {
     }
 
     try {
+      if (!Mixpanel) {
+        console.log(
+          "📊 Web platform detected - skipping Mixpanel initialization",
+        );
+        return;
+      }
+
       console.log("📊 Initializing Mixpanel...");
       this.mixpanel = new Mixpanel(apiKey, false);
       await this.mixpanel.init();
@@ -95,7 +106,7 @@ class AnalyticsService {
     if (!this.mixpanel || !this.trackingAllowed) {
       console.warn(
         "⚠️ Cannot track event - Mixpanel not initialized or tracking not allowed:",
-        eventName
+        eventName,
       );
       return;
     }
@@ -111,7 +122,7 @@ class AnalyticsService {
     soundId: number,
     soundName: string,
     isPremium: boolean,
-    playbackMode: "single" | "mixer"
+    playbackMode: "single" | "mixer",
   ) {
     this.track("Sound Played", {
       sound_id: soundId,
@@ -216,7 +227,7 @@ class AnalyticsService {
   trackSoundRemovedFromMix(
     soundId: number,
     soundName: string,
-    totalInMix: number
+    totalInMix: number,
   ) {
     this.track("Sound Removed from Mix", {
       sound_id: soundId,
@@ -249,7 +260,7 @@ class AnalyticsService {
       | "banner"
       | "settings"
       | "favorite"
-      | "offline_limit"
+      | "offline_limit",
   ) {
     this.track("Paywall Viewed", {
       trigger_source: trigger,
@@ -348,7 +359,7 @@ class AnalyticsService {
   trackError(
     errorType: string,
     errorMessage: string,
-    context?: Record<string, any>
+    context?: Record<string, any>,
   ) {
     this.track("Error Occurred", {
       error_type: errorType,

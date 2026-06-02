@@ -57,7 +57,7 @@ const ONBOARDING_SCREENS = [
     subtitle: "One-tap access to your favorite",
     description: "Save any sound as your favorite and play it instantly",
     icon: "heart" as const,
-    iconColor: "#ec4899",
+    iconColor: "#7c6dd4",
     feature: "Tap the center button to start playing",
   },
   {
@@ -66,7 +66,7 @@ const ONBOARDING_SCREENS = [
     description:
       "Combine sounds with individual volume controls for your perfect soundscape",
     icon: "layers" as const,
-    iconColor: "#06b6d4",
+    iconColor: "#6C7CE0",
     feature: "Use the mixer to create your blend",
   },
 ] as const;

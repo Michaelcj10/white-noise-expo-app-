@@ -237,20 +237,8 @@ export const SoundCard = React.memo(
 
           {/* Action buttons */}
           <View style={styles.actionsContainer}>
-            {/* Pro badge or favorite button */}
-            {showProBadge ? (
-              <View
-                style={[
-                  styles.proBadge,
-                  {
-                    backgroundColor:
-                      themeMode === "light" ? "#9b8fa8" : "#8b5cf6",
-                  },
-                ]}
-              >
-                <Text style={styles.proBadgeText}>PRO</Text>
-              </View>
-            ) : (
+            {/* Favorite button for free items */}
+            {!showProBadge && (
               <TouchableOpacity
                 onPress={handleHeartPress}
                 style={styles.favoriteButton}
@@ -265,6 +253,27 @@ export const SoundCard = React.memo(
               </TouchableOpacity>
             )}
           </View>
+
+          {/* Lock icon for premium items - top right corner */}
+          {showProBadge && (
+            <View
+              style={[
+                styles.lockIndicator,
+                {
+                  backgroundColor:
+                    themeMode === "light"
+                      ? "rgba(255,255,255,0.9)"
+                      : "rgba(22,27,46,0.9)",
+                },
+              ]}
+            >
+              <Ionicons
+                name="lock-closed"
+                size={16}
+                color={themeMode === "light" ? "#7d89e8" : "#9fa6ef"}
+              />
+            </View>
+          )}
         </TouchableOpacity>
       </Animated.View>
     );
@@ -364,5 +373,12 @@ const styles = StyleSheet.create({
   },
   favoriteButton: {
     padding: 8,
+  },
+  lockIndicator: {
+    position: "absolute",
+    top: 8,
+    right: 8,
+    padding: 6,
+    borderRadius: 8,
   },
 });

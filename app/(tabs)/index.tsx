@@ -1742,7 +1742,7 @@ export default function SoundsScreen() {
         <View
           style={[
             styles.proBanner,
-            { backgroundColor: themeMode === "light" ? "#9b8fa8" : "#8b5cf6" },
+            { backgroundColor: themeMode === "light" ? "#8a9ae8" : "#6C7CE0" },
           ]}
         >
           <TouchableOpacity

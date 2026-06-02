@@ -83,13 +83,13 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({
   const getColors = (type: Toast["type"]) => {
     switch (type) {
       case "success":
-        return { bg: "#10b981", icon: "checkmark-circle" as const };
+        return { bg: "#6eb3d4", icon: "checkmark-circle" as const };
       case "error":
-        return { bg: "#ef4444", icon: "close-circle" as const };
+        return { bg: "#d46c6c", icon: "close-circle" as const };
       case "warning":
-        return { bg: "#f59e0b", icon: "warning" as const };
+        return { bg: "#d4a46c", icon: "warning" as const };
       default:
-        return { bg: "#3b82f6", icon: "information-circle" as const };
+        return { bg: "#6C7CE0", icon: "information-circle" as const };
     }
   };
 

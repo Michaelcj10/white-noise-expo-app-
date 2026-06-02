@@ -128,13 +128,13 @@ function NotificationModal({
   const getIcon = (type: string) => {
     switch (type) {
       case "success":
-        return { name: "checkmark-circle", color: "#10b981" };
+        return { name: "checkmark-circle", color: "#6eb3d4" };
       case "error":
-        return { name: "close-circle", color: "#ef4444" };
+        return { name: "close-circle", color: "#d46c6c" };
       case "warning":
-        return { name: "warning", color: "#f59e0b" };
+        return { name: "warning", color: "#d4a46c" };
       default:
-        return { name: "information-circle", color: "#3b82f6" };
+        return { name: "information-circle", color: "#6C7CE0" };
     }
   };
 

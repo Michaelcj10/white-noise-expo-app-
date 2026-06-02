@@ -6,98 +6,98 @@ import React, { createContext, useContext, useEffect, useState } from "react";
 // White Noise App Color Palette
 export const themes = {
   dark: {
-    // Core backgrounds - pure dark theme
-    background: "#0A0903",
-    surface: "#141214",
-    card: "#141214",
+    // Core backgrounds - deep navy sleep theme
+    background: "#0A0E1A",
+    surface: "#161B2E",
+    card: "#161B2E",
 
-    // Borders and dividers - subtle contrast
-    border: "#2a2a3a",
-    tabBarBorder: "#2a2a3a",
+    // Borders and dividers - subtle navy contrast
+    border: "#1e2637",
+    tabBarBorder: "#1e2637",
 
     // Typography hierarchy
     text: "#ffffff",
-    textSecondary: "#c4c0c0",
-    textMuted: "#d6d6d6",
+    textSecondary: "#a8b0c8",
+    textMuted: "#7a84a0",
     sectionHeader: "#ffffff",
 
-    // Interface elementsre
-    tabBar: "#0d0d0d",
+    // Interface
+    tabBar: "#0A0E1A",
 
-    // Accent colors - electric mint theme
-    primary: "#009966",
-    secondary: "#ec4899",
-    accent: "#06b6d4",
+    // Accent colors - soft indigo theme
+    primary: "#6C7CE0",
+    secondary: "#7c6dd4",
+    accent: "#6C7CE0",
 
-    // Status colors
-    success: "#10b981",
-    warning: "#f59e0b",
-    error: "#ef4444",
+    // Status colors - cool-toned
+    success: "#6eb3d4",
+    warning: "#d4a46c",
+    error: "#d46c6c",
 
-    // Sound category colors - muted, desaturated
+    // Sound category colors - cool, muted
     rain: "#5b8dd4",
     ocean: "#4fa3a8",
-    forest: "#5aaa5a",
-    fire: "#d48f4f",
-    night: "#8b5fa3",
-    urban: "#888888",
+    forest: "#5a8a9a",
+    fire: "#c48a6c",
+    night: "#8b7fa3",
+    urban: "#7a7a8a",
 
     // Controls
-    switchTrackOff: "#2a2a3a",
-    switchThumbOff: "#737373",
+    switchTrackOff: "#1e2637",
+    switchThumbOff: "#6C7CE0",
   },
 
   light: {
-    // Core backgrounds - warm cream tones
-    background: "#FAF9F6", // slightly lighter, warmer
-    surface: "#FFFFFF", // cards pop slightly
-    card: "#FFFFFF",
+    // Core backgrounds - light sleep theme
+    background: "#f0f3fa",
+    surface: "#ffffff",
+    card: "#ffffff",
 
-    // Borders - subtle warmth
-    border: "#E8E4DF",
-    tabBarBorder: "#EBE7E2",
+    // Borders - subtle cool tone
+    border: "#e0e5f0",
+    tabBarBorder: "#e0e5f0",
 
-    // Typography - warm charcoal, not harsh black
-    text: "#3D3833",
-    textSecondary: "#7A756E",
-    textMuted: "#A9A49D",
-    sectionHeader: "#5C564F",
+    // Typography - cool tones
+    text: "#1a1f35",
+    textSecondary: "#5a6478",
+    textMuted: "#7a8298",
+    sectionHeader: "#1a1f35",
 
     // Interface
-    tabBar: "#FFFFFF",
-    tabBarInactive: "#A9A49D",
-    tabBarActive: "#5B8A72",
+    tabBar: "#ffffff",
+    tabBarInactive: "#a0a8c0",
+    tabBarActive: "#6C7CE0",
 
-    // Accent - muted sage green (calming, on-brand)
-    primary: "#5B8A72",
-    primaryMuted: "#7BA393",
-    secondary: "#B8A398", // warm taupe
-    accent: "#7BA3A0", // soft teal
+    // Accent - soft indigo
+    primary: "#6C7CE0",
+    primaryMuted: "#8a9ae8",
+    secondary: "#7c6dd4",
+    accent: "#6C7CE0",
 
-    // Status - desaturated
-    success: "#7BA383",
-    warning: "#C9A86C",
-    error: "#C48B8B",
+    // Status - cool-toned
+    success: "#6eb3d4",
+    warning: "#d4a46c",
+    error: "#d46c6c",
 
-    // Sound categories - soft, muted pastels
-    rain: "#8E9BAA", // slate blue
-    ocean: "#89A3A7", // dusty teal
-    forest: "#8B9E87", // sage
-    fire: "#B8A089", // warm sand
-    night: "#9B93A8", // lavender grey
-    urban: "#94908B", // warm grey
+    // Sound categories - cool pastels
+    rain: "#8e9baa",
+    ocean: "#89a3a7",
+    forest: "#8a9aa0",
+    fire: "#b8a089",
+    night: "#9b93a8",
+    urban: "#94908b",
 
     // Controls
-    switchTrackOff: "#E5E1DC",
-    switchTrackOn: "#5B8A72",
-    switchThumbOff: "#FFFFFF",
-    switchThumbOn: "#FFFFFF",
+    switchTrackOff: "#e5e9f5",
+    switchTrackOn: "#6C7CE0",
+    switchThumbOff: "#ffffff",
+    switchThumbOn: "#ffffff",
 
     // Cards - subtle depth
-    cardShadow: "rgba(60, 55, 50, 0.06)",
+    cardShadow: "rgba(26, 31, 53, 0.06)",
 
-    // Pro banner - subtle gradient suggestion
-    proBannerBg: "#6B5B7A", // muted purple
+    // Pro banner
+    proBannerBg: "#7c6dd4",
   },
 };
 
