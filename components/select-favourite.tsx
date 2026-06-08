@@ -1,4 +1,5 @@
 import { WHITE_NOISE_SOUNDS } from "@/constants/sound";
+import { useToast } from "@/contexts/toast";
 import { Ionicons } from "@expo/vector-icons";
 import * as SecureStore from "expo-secure-store";
 import {

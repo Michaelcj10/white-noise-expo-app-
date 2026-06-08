@@ -1,4 +1,9 @@
 import { Platform } from "react-native";
+// Mixpanel resolves to the native module on iOS/Android (mixpanel.native.ts)
+// and to a null stub on web (mixpanel.web.ts). Metro picks the right file by
+// platform extension, so the native dependency is statically bundled into the
+// release build and excluded from web.
+import { Mixpanel } from "./mixpanel";
 
 // Conditional imports for different platforms
 let TrackingTransparency: any;
@@ -11,12 +16,6 @@ if (Platform.OS === "ios") {
 } else {
   // Use web mock for web platform
   TrackingTransparency = require("./trackingTransparency.web");
-}
-
-let Mixpanel: any = null;
-const dynamicRequire = (name: string) => eval("require")(name);
-if (Platform.OS !== "web") {
-  Mixpanel = dynamicRequire("mixpanel-react-native").Mixpanel;
 }
 
 class AnalyticsService {
