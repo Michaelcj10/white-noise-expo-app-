@@ -619,17 +619,19 @@ const CategoryTab = React.memo(function CategoryTab({
   category,
   isSelected,
   theme,
+  themeMode,
   customColor,
   onPress,
 }: {
   category: string;
   isSelected: boolean;
   theme: Theme;
+  themeMode?: string;
   customColor?: string;
   onPress: () => void;
 }) {
   const backgroundColor = isSelected
-    ? customColor || theme.primary
+    ? customColor || (themeMode === "light" ? "#F2B84B" : theme.primary)
     : theme.surface;
 
   const textColor = isSelected
@@ -2315,6 +2317,7 @@ export default function SoundsScreen() {
             category="Favourites"
             isSelected={selectedCategory === "Favourites"}
             theme={theme}
+            themeMode={themeMode}
             onPress={() => handleSelectCategory("Favourites")}
           />
         )}
@@ -2324,6 +2327,7 @@ export default function SoundsScreen() {
             category={category}
             isSelected={selectedCategory === category}
             theme={theme}
+            themeMode={themeMode}
             onPress={() => handleSelectCategory(category)}
           />
         ))}
