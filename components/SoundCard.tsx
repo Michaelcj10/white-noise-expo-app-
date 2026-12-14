@@ -10,7 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { tokens } from "../theme/tokens";
+import { tokens, getContrastText } from "../theme/tokens";
 
 /* ---------- Types ---------- */
 export interface SoundItem {
@@ -225,7 +225,7 @@ export const SoundCard = React.memo(
               <Ionicons
                 name={soundItem.icon as any}
                 size={24}
-                color="white"
+                color={getContrastText(soundItem.color)}
               />
             )}
           </Animated.View>
