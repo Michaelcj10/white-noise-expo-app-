@@ -7,12 +7,12 @@ export const SOUND_CATEGORIES = {
 } as const;
 
 export const CATEGORY_COLORS = {
-  // Icons with transparent backgrounds
+  // Category icon background colors
   [SOUND_CATEGORIES.ALL]: "transparent",
-  [SOUND_CATEGORIES.NATURE]: "transparent",
-  [SOUND_CATEGORIES.URBAN]: "transparent",
-  [SOUND_CATEGORIES.AMBIENT]: "transparent",
-  [SOUND_CATEGORIES.SLEEP]: "transparent",
+  [SOUND_CATEGORIES.NATURE]: "#6FA77A",
+  [SOUND_CATEGORIES.URBAN]: "#7A8FB0",
+  [SOUND_CATEGORIES.AMBIENT]: "#B58BC4",
+  [SOUND_CATEGORIES.SLEEP]: "#E0A36B",
 } as const;
 
 // Individual sound icon colors - all transparent backgrounds
