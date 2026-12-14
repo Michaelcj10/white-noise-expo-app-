@@ -6,18 +6,15 @@ import { StatusBar } from "expo-status-bar";
 import React, {
   useCallback,
   useEffect,
-  useMemo,
   useRef,
   useState,
 } from "react";
 
 import { Ionicons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
 import {
   Animated,
   AppState,
   Modal,
-  ScrollView,
   Text,
   TouchableOpacity,
   View,
@@ -36,6 +33,7 @@ import { RevenueCatProvider } from "@/contexts/revenuecat";
 import { ScrollProvider } from "@/contexts/scroll";
 import { ToastProvider } from "@/contexts/toast";
 import { Analytics } from "@/utils/analytics";
+import { tokens, getContrastText } from "@/theme/tokens";
 
 // Keep the splash screen visible while we fetch resources
 SplashScreen.preventAutoHideAsync().catch(() => {
@@ -45,35 +43,28 @@ SplashScreen.preventAutoHideAsync().catch(() => {
 // Move static data outside component to prevent recreation on every render
 const ONBOARDING_SCREENS = [
   {
-    title: "Curated Sounds",
-    subtitle: "50+ white noise, nature, and ambient sounds",
-    description: "Hand-picked audio to help you relax, sleep, or concentrate",
-    icon: "musical-notes" as const,
-    iconColor: "#3b82f6",
-    feature: "Browse our full library from the Sounds tab",
+    title: "Find Your Sound",
+    description: "Browse a curated collection of nature, ambient, urban and sleep sounds to find what helps you relax.",
+    icon: "moon" as const,
+    backgroundColor: "#2A2820",
   },
   {
-    title: "Quick Play",
-    subtitle: "One-tap access to your favorite",
-    description: "Save any sound as your favorite and play it instantly",
-    icon: "heart" as const,
-    iconColor: "#7c6dd4",
-    feature: "Tap the center button to start playing",
-  },
-  {
-    title: "Mix & Match",
-    subtitle: "Layer multiple sounds together",
-    description:
-      "Combine sounds with individual volume controls for your perfect soundscape",
+    title: "Mix & Layer",
+    description: "Blend multiple sounds together to create your perfect sleep ambiance. Adjust volumes individually.",
     icon: "layers" as const,
-    iconColor: "#6C7CE0",
-    feature: "Use the mixer to create your blend",
+    backgroundColor: "#2A2820",
+  },
+  {
+    title: "Sleep Timer",
+    description: "Set a gradual fade-out or let your sounds play all night. Fall asleep worry-free.",
+    icon: "timer" as const,
+    backgroundColor: "#2A2820",
   },
 ] as const;
 
 // Memoized Onboarding Modal Component
 const OnboardingModal = React.memo(function OnboardingModal() {
-  const { theme, themeMode } = useTheme();
+  const { theme } = useTheme();
   const {
     hasCompletedOnboarding,
     setHasCompletedOnboarding,
@@ -82,44 +73,50 @@ const OnboardingModal = React.memo(function OnboardingModal() {
   const [onboardingStep, setOnboardingStep] = useState(0);
 
   // Animated values for transitions
-  const fadeAnim = useRef(new Animated.Value(1)).current;
   const slideAnim = useRef(new Animated.Value(0)).current;
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+  const contentOpacityAnim = useRef(new Animated.Value(1)).current;
 
   // Memoize current screen to prevent object recreation
   const currentScreen = ONBOARDING_SCREENS[onboardingStep];
 
-  // Memoize gradient colors
-  const gradientColors = useMemo(
-    () =>
-      themeMode === "dark"
-        ? (["#0a0a0a", "#1a1a2e", "#16213e", "#0f3460"] as const)
-        : (["#f8f9ff", "#f0f4ff", "#e8f0ff", "#e0ecff"] as const),
-    [themeMode],
-  );
-
   // Animate when step changes
   useEffect(() => {
-    if (onboardingStep === 0) {
-      fadeAnim.setValue(1);
-      slideAnim.setValue(0);
-    } else {
-      fadeAnim.setValue(0);
-      slideAnim.setValue(50);
-
+    // Fade out old content
+    Animated.parallel([
+      Animated.timing(contentOpacityAnim, {
+        toValue: 0,
+        duration: 200,
+        useNativeDriver: true,
+      }),
+      Animated.timing(scaleAnim, {
+        toValue: 0.9,
+        duration: 200,
+        useNativeDriver: true,
+      }),
+    ]).start(() => {
+      // Fade in new content with slide
       Animated.parallel([
-        Animated.timing(fadeAnim, {
+        Animated.timing(contentOpacityAnim, {
           toValue: 1,
-          duration: 400,
+          duration: 500,
+          useNativeDriver: true,
+        }),
+        Animated.timing(scaleAnim, {
+          toValue: 1,
+          duration: 500,
           useNativeDriver: true,
         }),
         Animated.timing(slideAnim, {
           toValue: 0,
-          duration: 400,
+          duration: 500,
           useNativeDriver: true,
         }),
       ]).start();
-    }
-  }, [onboardingStep, fadeAnim, slideAnim]);
+    });
+
+    slideAnim.setValue(50);
+  }, [onboardingStep, contentOpacityAnim, scaleAnim, slideAnim]);
 
   // Memoize callbacks
   const completeOnboarding = useCallback(async () => {
@@ -127,7 +124,7 @@ const OnboardingModal = React.memo(function OnboardingModal() {
   }, [setHasCompletedOnboarding]);
 
   const goBack = useCallback(() => {
-    setOnboardingStep((prev) => prev - 1);
+    setOnboardingStep((prev) => Math.max(0, prev - 1));
   }, []);
 
   const goNext = useCallback(() => {
@@ -143,257 +140,227 @@ const OnboardingModal = React.memo(function OnboardingModal() {
     return null;
   }
 
+  const isFirstStep = onboardingStep === 0;
+  const isLastStep = onboardingStep === ONBOARDING_SCREENS.length - 1;
+  const progressPercentage = ((onboardingStep + 1) / ONBOARDING_SCREENS.length) * 100;
+
   return (
     <Modal visible={true} animationType="slide" transparent={false}>
-      <SafeAreaView style={{ flex: 1, backgroundColor: "#000000" }}>
-        <LinearGradient
-          colors={gradientColors}
-          style={{ flex: 1 }}
-          locations={[0, 0.3, 0.65, 1]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 0.5, y: 1 }}
-        >
-          <View style={{ flex: 1, paddingHorizontal: 20, paddingTop: 20 }}>
-            {/* Skip Button */}
+      <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }}>
+        <View style={{ flex: 1, paddingHorizontal: tokens.spacing.lg }}>
+          {/* Header with close button */}
+          <View
+            style={{
+              flexDirection: "row",
+              justifyContent: "space-between",
+              alignItems: "center",
+              paddingVertical: tokens.spacing.md,
+              marginBottom: tokens.spacing.lg,
+            }}
+          >
+            <View style={{ width: 30 }} />
+            {/* Progress bar */}
             <View
               style={{
-                flexDirection: "row",
-                justifyContent: "space-between",
-                alignItems: "center",
-                marginBottom: 20,
-                paddingTop: 8,
+                height: 2,
+                flex: 1,
+                backgroundColor: theme.border,
+                borderRadius: 1,
+                marginHorizontal: tokens.spacing.md,
+                overflow: "hidden",
               }}
             >
-              <View style={{ width: 40 }} />
-              <Text
+              <View
                 style={{
-                  fontSize: 14,
-                  fontWeight: "600",
-                  color: theme.text,
+                  height: "100%",
+                  width: `${progressPercentage}%`,
+                  backgroundColor: theme.accent,
+                  borderRadius: 1,
+                }}
+              />
+            </View>
+            <TouchableOpacity onPress={completeOnboarding} style={{ padding: 4 }}>
+              <Ionicons
+                name="close"
+                size={24}
+                color={theme.textSecondary}
+              />
+            </TouchableOpacity>
+          </View>
+
+          {/* Main Content */}
+          <Animated.View
+            style={{
+              flex: 1,
+              opacity: contentOpacityAnim,
+              transform: [
+                { scale: scaleAnim },
+                { translateY: slideAnim },
+              ],
+              justifyContent: "space-between",
+              paddingVertical: tokens.spacing.lg,
+            }}
+          >
+            {/* Icon Container with enhanced design */}
+            <View style={{ alignItems: "center", justifyContent: "center", marginVertical: tokens.spacing.xl }}>
+              {/* Background gradient circle */}
+              <View
+                style={{
+                  width: 180,
+                  height: 180,
+                  borderRadius: 90,
+                  backgroundColor: theme.accent,
+                  opacity: 0.15,
+                  position: "absolute",
+                }}
+              />
+              {/* Icon circle */}
+              <View
+                style={{
+                  width: 120,
+                  height: 120,
+                  borderRadius: 60,
+                  backgroundColor: theme.accent,
+                  justifyContent: "center",
+                  alignItems: "center",
+                  shadowColor: theme.accent,
+                  shadowOffset: { width: 0, height: 8 },
+                  shadowOpacity: 0.25,
+                  shadowRadius: 12,
+                  elevation: 8,
                 }}
               >
-                {onboardingStep + 1} / {ONBOARDING_SCREENS.length}
-              </Text>
-              <TouchableOpacity
-                onPress={completeOnboarding}
-                style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
-              >
-                <Text
-                  style={{
-                    color: "white",
-                    fontSize: 14,
-                    fontWeight: "600",
-                  }}
-                >
-                  Skip
-                </Text>
-                <Ionicons name="arrow-forward" size={16} color="white" />
-              </TouchableOpacity>
+                <Ionicons
+                  name={currentScreen.icon}
+                  size={56}
+                  color={getContrastText(theme.accent)}
+                />
+              </View>
             </View>
 
-            {/* Progress Dots */}
+            {/* Text Content */}
+            <View style={{ marginVertical: tokens.spacing.lg }}>
+              <Text
+                style={{
+                  fontSize: 28,
+                  fontWeight: "700",
+                  color: theme.text,
+                  textAlign: "center",
+                  marginBottom: tokens.spacing.md,
+                  letterSpacing: 0.3,
+                }}
+              >
+                {currentScreen.title}
+              </Text>
+              <Text
+                style={{
+                  fontSize: 16,
+                  lineHeight: 24,
+                  color: theme.textSecondary,
+                  textAlign: "center",
+                  marginBottom: tokens.spacing.lg,
+                }}
+              >
+                {currentScreen.description}
+              </Text>
+            </View>
+
+            {/* Visual indicators - dots below text */}
             <View
               style={{
                 flexDirection: "row",
                 justifyContent: "center",
-                gap: 8,
-                marginBottom: 30,
+                gap: tokens.spacing.sm,
+                marginBottom: tokens.spacing.xl,
               }}
             >
               {ONBOARDING_SCREENS.map((_, index) => (
-                <View
+                <Animated.View
                   key={index}
                   style={{
-                    width: onboardingStep === index ? 24 : 8,
-                    height: 8,
-                    borderRadius: 4,
+                    width: onboardingStep === index ? 10 : 6,
+                    height: 6,
+                    borderRadius: 3,
                     backgroundColor:
                       onboardingStep === index
-                        ? currentScreen.iconColor
+                        ? theme.accent
                         : theme.border,
                   }}
                 />
               ))}
             </View>
 
-            {/* Screen Content */}
-            <ScrollView
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={{
-                flex: 1,
-                justifyContent: "center",
-                alignItems: "center",
-              }}
-            >
-              <Animated.View
+            {/* Navigation Buttons */}
+            <View style={{ gap: tokens.spacing.md, paddingBottom: tokens.spacing.lg }}>
+              <TouchableOpacity
+                onPress={goNext}
                 style={{
-                  width: "100%",
+                  paddingVertical: 16,
+                  paddingHorizontal: tokens.spacing.lg,
+                  borderRadius: tokens.radius.button,
+                  backgroundColor: theme.accent,
+                  flexDirection: "row",
                   alignItems: "center",
-                  opacity: fadeAnim,
-                  transform: [{ translateY: slideAnim }],
+                  justifyContent: "center",
+                  gap: tokens.spacing.sm,
+                  shadowColor: theme.accent,
+                  shadowOffset: { width: 0, height: 4 },
+                  shadowOpacity: 0.2,
+                  shadowRadius: 8,
+                  elevation: 4,
                 }}
               >
-                {/* Large Icon */}
-                <View
+                <Text
                   style={{
-                    width: 120,
-                    height: 120,
-                    borderRadius: 60,
-                    backgroundColor: currentScreen.iconColor,
-                    justifyContent: "center",
-                    alignItems: "center",
-                    marginBottom: 40,
-                    shadowColor: currentScreen.iconColor,
-                    shadowOffset: { width: 0, height: 8 },
-                    shadowOpacity: 0.25,
-                    shadowRadius: 12,
-                    elevation: 6,
+                    color: getContrastText(theme.accent),
+                    fontSize: 16,
+                    fontWeight: "700",
                   }}
                 >
-                  <Ionicons name={currentScreen.icon} size={56} color="white" />
-                </View>
+                  {isLastStep ? "Get Started" : "Next"}
+                </Text>
+                <Ionicons
+                  name={isLastStep ? "arrow-forward" : "chevron-forward"}
+                  size={18}
+                  color={getContrastText(theme.accent)}
+                />
+              </TouchableOpacity>
 
-                {/* Text Content */}
-                <View
-                  style={{
-                    alignItems: "center",
-                    marginBottom: 40,
-                    width: "100%",
-                  }}
-                >
-                  <Text
-                    style={{
-                      fontSize: 28,
-                      fontWeight: "800",
-                      color: theme.text,
-                      marginBottom: 12,
-                      textAlign: "center",
-                    }}
-                  >
-                    {currentScreen.title}
-                  </Text>
-                  <Text
-                    style={{
-                      fontSize: 16,
-                      fontWeight: "600",
-                      color: currentScreen.iconColor,
-                      marginBottom: 12,
-                      textAlign: "center",
-                    }}
-                  >
-                    {currentScreen.subtitle}
-                  </Text>
-                  <Text
-                    style={{
-                      fontSize: 15,
-                      color: theme.textSecondary,
-                      textAlign: "center",
-                      lineHeight: 24,
-                      marginBottom: 20,
-                    }}
-                  >
-                    {currentScreen.description}
-                  </Text>
-
-                  {/* Feature hint */}
-                  <View
-                    style={{
-                      backgroundColor: currentScreen.iconColor + "15",
-                      borderRadius: 12,
-                      padding: 12,
-                      marginTop: 12,
-                    }}
-                  >
-                    <Text
-                      style={{
-                        fontSize: 13,
-                        color: theme.text,
-                        fontWeight: "600",
-                        textAlign: "center",
-                      }}
-                    >
-                      💡 {currentScreen.feature}
-                    </Text>
-                  </View>
-                </View>
-              </Animated.View>
-            </ScrollView>
-
-            {/* Navigation Buttons */}
-            <View
-              style={{
-                flexDirection: "row",
-                gap: 12,
-                marginBottom: 32,
-              }}
-            >
-              {onboardingStep > 0 && (
+              {!isFirstStep && (
                 <TouchableOpacity
                   onPress={goBack}
                   style={{
-                    flex: 1,
-                    paddingVertical: 12,
-                    paddingHorizontal: 16,
-                    borderRadius: 24,
-                    backgroundColor: "transparent",
-                    borderWidth: 2,
-                    borderColor: "white",
+                    paddingVertical: 14,
+                    paddingHorizontal: tokens.spacing.lg,
+                    borderRadius: tokens.radius.button,
+                    borderWidth: 1,
+                    borderColor: theme.border,
+                    backgroundColor: theme.surface,
                     flexDirection: "row",
                     alignItems: "center",
                     justifyContent: "center",
-                    gap: 6,
+                    gap: tokens.spacing.sm,
                   }}
                 >
-                  <Ionicons name="arrow-back" size={18} color="white" />
+                  <Ionicons
+                    name="chevron-back"
+                    size={18}
+                    color={theme.text}
+                  />
                   <Text
                     style={{
-                      color: "white",
+                      color: theme.text,
                       fontSize: 16,
-                      fontWeight: "700",
+                      fontWeight: "600",
                     }}
                   >
                     Back
                   </Text>
                 </TouchableOpacity>
               )}
-              <TouchableOpacity
-                onPress={goNext}
-                style={{
-                  flex: 1,
-                  paddingVertical: 12,
-                  paddingHorizontal: 16,
-                  borderRadius: 24,
-                  backgroundColor: theme.primary,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: 6,
-                }}
-              >
-                <Text
-                  style={{
-                    color: "white",
-                    fontSize: 16,
-                    fontWeight: "700",
-                  }}
-                >
-                  {onboardingStep === ONBOARDING_SCREENS.length - 1
-                    ? "Get Started"
-                    : "Next"}
-                </Text>
-                <Ionicons
-                  name={
-                    onboardingStep === ONBOARDING_SCREENS.length - 1
-                      ? "play"
-                      : "arrow-forward"
-                  }
-                  size={18}
-                  color="white"
-                />
-              </TouchableOpacity>
             </View>
-          </View>
-        </LinearGradient>
+          </Animated.View>
+        </View>
       </SafeAreaView>
     </Modal>
   );

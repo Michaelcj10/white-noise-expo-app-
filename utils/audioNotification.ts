@@ -66,7 +66,17 @@ const setupNotificationCategories = async () => {
   }
 };
 
-export const setupAudioNotifications = async () => {
+let setupPromise: Promise<boolean> | null = null;
+
+// Setup runs once per app session; repeated calls share the same result
+export const setupAudioNotifications = (): Promise<boolean> => {
+  if (!setupPromise) {
+    setupPromise = runSetupAudioNotifications();
+  }
+  return setupPromise;
+};
+
+const runSetupAudioNotifications = async () => {
   try {
     // Skip notifications on web
     if (Platform.OS === "web") {
@@ -74,12 +84,19 @@ export const setupAudioNotifications = async () => {
       return false;
     }
 
-    // Request permission for notifications (required for Android)
-    const { status } = await Notifications.requestPermissionsAsync();
+    // Request permission for notifications (required for Android) without
+    // re-prompting when the user has already decided
+    const existing = await Notifications.getPermissionsAsync();
+    let status = existing.status;
+    if (status !== "granted" && existing.canAskAgain) {
+      status = (await Notifications.requestPermissionsAsync()).status;
+    }
     if (status !== "granted") {
       console.log(
         "📢 Notification permission not granted - app will work without notifications",
       );
+      // Allow a later retry if the user grants permission afterwards
+      setupPromise = null;
       return false;
     }
 
@@ -158,7 +175,8 @@ export const showPlayingNotification = async (
           isPaused,
         },
       },
-      trigger: null,
+      // Use the silent, low-importance channel created in setup on Android
+      trigger: Platform.OS === "android" ? { channelId: "audio-playback" } : null,
     });
 
     console.log(

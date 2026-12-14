@@ -1,15 +1,17 @@
 // app/(tabs)/_layout.tsx
 import { WHITE_NOISE_SOUNDS } from "@/constants/sound";
+import { useBackgroundPlay } from "@/contexts/backgroundplay";
 import { useQuickPlay } from "@/contexts/quickplay";
 import { useScroll } from "@/contexts/scroll";
 import { useToast } from "@/contexts/toast";
 import { Analytics } from "@/utils/analytics";
+import { soundCache } from "@/utils/soundCache";
 import { Ionicons } from "@expo/vector-icons";
-import { Audio } from "expo-av";
+import { Audio, InterruptionModeAndroid, InterruptionModeIOS } from "expo-av";
 import * as Haptics from "expo-haptics";
 import { Tabs, useRouter } from "expo-router";
 import * as SecureStore from "expo-secure-store";
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Animated,
   Modal,
@@ -20,6 +22,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "../../contexts/themecontext";
+import { getContrastText } from "../../theme/tokens";
 
 // Storage helper (same as in settings)
 const Storage = {
@@ -82,8 +85,11 @@ export default function TabLayout() {
     isQuickPlaying,
     setIsQuickPlaying,
     stopMainSounds,
+    setStopQuickSounds,
   } = useQuickPlay();
-  const [quickPlaySound, setQuickPlaySound] = useState<any>(null);
+  const { backgroundPlayEnabled } = useBackgroundPlay();
+  const quickPlaySoundRef = useRef<any>(null);
+  const quickPlayBusyRef = useRef(false);
   const [showNoQuickPlayModal, setShowNoQuickPlayModal] = useState(false);
   const { width: screenWidth } = useWindowDimensions();
 
@@ -99,11 +105,45 @@ export default function TabLayout() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const stopQuickPlay = useCallback(async () => {
+    const sound = quickPlaySoundRef.current;
+    quickPlaySoundRef.current = null;
+    setIsQuickPlaying(false);
+    if (sound) {
+      try {
+        sound.setOnPlaybackStatusUpdate(null);
+        await sound.stopAsync().catch(() => {});
+        await sound.unloadAsync().catch(() => {});
+      } catch {}
+    }
+  }, [setIsQuickPlaying]);
+
+  // Let the main screen stop quick play before it starts its own sounds
+  useEffect(() => {
+    setStopQuickSounds(stopQuickPlay);
+    return () => setStopQuickSounds(null);
+  }, [setStopQuickSounds, stopQuickPlay]);
+
   const handlePanicPress = async (
     e?: { preventDefault?: () => void } | any,
   ) => {
     if (e && typeof (e as any).preventDefault === "function") {
       (e as any).preventDefault();
+    }
+
+    if (quickPlayBusyRef.current) return;
+
+    // Toggling off must work even if the favourite was changed or cleared
+    if (quickPlaySoundRef.current) {
+      quickPlayBusyRef.current = true;
+      try {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        await stopQuickPlay();
+        Analytics.trackQuickPlayStopped();
+      } finally {
+        quickPlayBusyRef.current = false;
+      }
+      return;
     }
 
     if (!favoriteSoundId) {
@@ -122,72 +162,61 @@ export default function TabLayout() {
       return;
     }
 
+    quickPlayBusyRef.current = true;
     try {
-      if (quickPlaySound && isQuickPlaying) {
-        // Medium haptic feedback for stopping
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      // Heavy haptic feedback for starting quick play (emergency action)
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
 
-        // Stop current quick play
-        await quickPlaySound.stopAsync();
-        await quickPlaySound.unloadAsync();
-        setQuickPlaySound(null);
-        setIsQuickPlaying(false);
+      // Stop main screen sounds if any are playing
+      await stopMainSounds();
 
-        // Track quick play stopped
-        Analytics.trackQuickPlayStopped();
-      } else {
-        // Heavy haptic feedback for starting quick play (emergency action)
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+      await Audio.setAudioModeAsync({
+        allowsRecordingIOS: false,
+        staysActiveInBackground: backgroundPlayEnabled,
+        playsInSilentModeIOS: true,
+        shouldDuckAndroid: true,
+        playThroughEarpieceAndroid: false,
+        interruptionModeIOS: InterruptionModeIOS.DuckOthers,
+        interruptionModeAndroid: InterruptionModeAndroid.DuckOthers,
+      });
 
-        // Stop main screen sounds if any are playing
-        if (stopMainSounds && typeof stopMainSounds === "function") {
-          await stopMainSounds();
+      // Use the offline cache when available so quick play works without network
+      await soundCache.initialize();
+      const source = await soundCache.getSource(favoriteSound, false, false);
+
+      const { sound: newSound } = await Audio.Sound.createAsync(source, {
+        isLooping: true,
+        volume: 0.5,
+        shouldPlay: true,
+      });
+
+      newSound.setOnPlaybackStatusUpdate((status) => {
+        if (!status.isLoaded && (status as any).error) {
+          stopQuickPlay();
         }
+      });
 
-        // Start quick play
-        await Audio.setAudioModeAsync({
-          allowsRecordingIOS: false,
-          staysActiveInBackground: false,
-          playsInSilentModeIOS: true,
-          shouldDuckAndroid: true,
-          playThroughEarpieceAndroid: false,
-        });
+      quickPlaySoundRef.current = newSound;
+      setIsQuickPlaying(true);
 
-        const { sound: newSound } = await Audio.Sound.createAsync(
-          favoriteSound.source,
-          {
-            isLooping: true,
-            volume: 0.5,
-            shouldPlay: true,
-          },
-        );
-
-        newSound.setOnPlaybackStatusUpdate((status) => {
-          if ((status as any).isLoaded) {
-            setIsQuickPlaying((status as any).isPlaying);
-          }
-        });
-
-        setQuickPlaySound(newSound);
-        setIsQuickPlaying(true);
-
-        // Track quick play used
-        Analytics.trackQuickPlayUsed(favoriteSound.id, favoriteSound.name);
-      }
+      // Track quick play used
+      Analytics.trackQuickPlayUsed(favoriteSound.id, favoriteSound.name);
     } catch (error) {
       showToast("Could not play sound", "error");
       console.error("Error playing quick sound:", error);
+    } finally {
+      quickPlayBusyRef.current = false;
     }
   };
 
   // Cleanup on unmount
   useEffect(() => {
     return () => {
-      if (quickPlaySound) {
-        quickPlaySound.unloadAsync();
-      }
+      const sound = quickPlaySoundRef.current;
+      quickPlaySoundRef.current = null;
+      sound?.unloadAsync().catch(() => {});
     };
-  }, [quickPlaySound]);
+  }, []);
 
   // Animation for panic button
   const scaleAnim = React.useRef(new Animated.Value(1)).current;
@@ -495,10 +524,10 @@ export default function TabLayout() {
                   gap: 6,
                 }}
               >
-                <Ionicons name="settings" size={18} color="white" />
+                <Ionicons name="settings" size={18} color={getContrastText(theme.primary)} />
                 <Text
                   style={{
-                    color: "white",
+                    color: getContrastText(theme.primary),
                     fontSize: 16,
                     fontWeight: "600",
                   }}
@@ -510,7 +539,9 @@ export default function TabLayout() {
               <TouchableOpacity
                 onPress={() => setShowNoQuickPlayModal(false)}
                 style={{
-                  backgroundColor: theme.error,
+                  backgroundColor: "transparent",
+                  borderWidth: 1.5,
+                  borderColor: theme.error,
                   paddingVertical: 12,
                   paddingHorizontal: 16,
                   borderRadius: 24,
@@ -520,10 +551,10 @@ export default function TabLayout() {
                   gap: 6,
                 }}
               >
-                <Ionicons name="close" size={18} color="white" />
+                <Ionicons name="close" size={18} color={theme.error} />
                 <Text
                   style={{
-                    color: "white",
+                    color: theme.error,
                     fontSize: 16,
                     fontWeight: "600",
                   }}

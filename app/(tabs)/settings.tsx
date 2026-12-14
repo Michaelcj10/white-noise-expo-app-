@@ -7,6 +7,7 @@ import { useNotification } from "@/contexts/notification";
 import { useRevenueCat } from "@/contexts/revenuecat";
 import { useScroll } from "@/contexts/scroll";
 import { themes, useTheme } from "@/contexts/themecontext";
+import { getContrastText, tokens } from "@/theme/tokens";
 import { useToast } from "@/contexts/toast";
 
 import { Analytics } from "@/utils/analytics";
@@ -257,7 +258,7 @@ export default function SettingsScreen() {
         <Ionicons
           name={icon}
           size={20}
-          color={color === theme.primary ? "white" : theme.text}
+          color={getContrastText(color)}
         />
       </View>
       <View style={styles.settingContent}>
@@ -751,92 +752,118 @@ export default function SettingsScreen() {
         {!pro && (
           <TouchableOpacity
             onPress={() => setPaywallOpen(true)}
+            activeOpacity={0.85}
             style={{
               flexDirection: "row",
               alignItems: "center",
-              backgroundColor: themeMode === "light" ? "#8a9ae8" : "#6C7CE0",
-              padding: 16,
-              borderRadius: 12,
-              marginTop: 16,
-              marginHorizontal: 16,
+              justifyContent: "space-between",
+              backgroundColor: theme.primary,
+              borderColor: theme.secondary,
+              borderWidth: 1,
+              padding: tokens.spacing.lg,
+              borderRadius: tokens.radius.button,
+              marginTop: tokens.spacing.lg,
+              marginHorizontal: tokens.spacing.lg,
             }}
           >
-            <Ionicons name="star" size={20} color="#fff" />
-            <Text
-              style={{
-                color: "#fff",
-                fontSize: 16,
-                fontWeight: "600",
-                marginLeft: 12,
-                paddingRight: 12,
-                flex: 1,
-              }}
-            >
-              Upgrade to Pro - Unlock 44 Premium Sounds
-            </Text>
+            <View style={{ flexDirection: "row", alignItems: "center", flex: 1 }}>
+              <Ionicons 
+                name="star" 
+                size={24} 
+                color={getContrastText(theme.primary)}
+                style={{ marginRight: tokens.spacing.md }}
+              />
+              <View style={{ flex: 1 }}>
+                <Text
+                  style={{
+                    color: getContrastText(theme.primary),
+                    fontSize: 16,
+                    fontWeight: "700",
+                    marginBottom: 2,
+                  }}
+                >
+                  Go Pro
+                </Text>
+                <Text
+                  style={{
+                    color: getContrastText(theme.primary) + "80",
+                    fontSize: 13,
+                    fontWeight: "400",
+                  }}
+                >
+                  Unlock all sounds
+                </Text>
+              </View>
+            </View>
+            <Ionicons 
+              name="chevron-forward" 
+              size={20} 
+              color={getContrastText(theme.primary)}
+            />
           </TouchableOpacity>
         )}
 
         {pro && (
           <View
             style={{
-              marginTop: 16,
-              marginHorizontal: 16,
-              padding: 16,
-              backgroundColor: theme.card,
-              borderRadius: 12,
+              marginTop: tokens.spacing.lg,
+              marginHorizontal: tokens.spacing.lg,
+              padding: tokens.spacing.lg,
+              backgroundColor: theme.surface,
+              borderRadius: tokens.radius.button,
               borderWidth: 1,
-              borderColor: "#FFD700",
+              borderColor: theme.primary,
             }}
           >
             <View
               style={{
                 flexDirection: "row",
                 alignItems: "center",
-                marginBottom: 12,
+                marginBottom: tokens.spacing.md,
               }}
             >
-              <Ionicons name="checkmark-circle" size={24} color="#FFD700" />
+              <Ionicons name="star" size={24} color={theme.primary} />
               <Text
                 style={{
-                  color: "#FFD700",
+                  color: theme.text,
                   fontSize: 18,
                   fontWeight: "700",
-                  marginLeft: 8,
+                  marginLeft: tokens.spacing.md,
                 }}
               >
-                Drowse Pro Active
+                Drowse Pro
               </Text>
             </View>
             <Text
               style={{
-                color: "#FFD700",
+                color: theme.textSecondary,
                 fontSize: 14,
-                marginBottom: 12,
+                marginBottom: tokens.spacing.md,
+                lineHeight: 20,
               }}
             >
-              You have access to all premium sounds and features.
+              All sounds, unlimited mixing, and sleep timers.
             </Text>
             <TouchableOpacity
               onPress={handleRestorePurchases}
               disabled={isRestoringPurchases}
               style={{
-                backgroundColor: isRestoringPurchases ? "#FFD70080" : "#FFD700",
-                padding: 12,
-                borderRadius: 8,
+                backgroundColor: isRestoringPurchases ? theme.primary + "60" : theme.primary,
+                padding: tokens.spacing.md,
+                borderRadius: tokens.radius.tile,
                 alignItems: "center",
-                marginTop: 8,
+                marginTop: tokens.spacing.md,
               }}
             >
               {isRestoringPurchases ? (
                 <View style={{ flexDirection: "row", alignItems: "center" }}>
-                  <ActivityIndicator color="#1a1a1a" size="small" />
+                  <ActivityIndicator color={getContrastText(theme.primary)} size="small" />
                   <Text
                     style={{
-                      color: "#1a1a1a",
+                      color: getContrastText(theme.primary),
                       fontSize: 14,
                       fontWeight: "600",
-                      marginLeft: 8,
+                      marginLeft: tokens.spacing.sm,
                     }}
                   >
                     Restoring...
@@ -845,7 +872,7 @@ export default function SettingsScreen() {
               ) : (
                 <Text
                   style={{
-                    color: "#1a1a1a",
+                    color: getContrastText(theme.primary),
                     fontSize: 14,
                     fontWeight: "600",
                   }}

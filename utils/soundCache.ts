@@ -30,7 +30,36 @@ class SoundCacheManager {
   private MAX_FREE_DOWNLOADS = 1; // Free users can only save 1 sound
   private isProUser = false; // Will be set by app based on subscription status
 
-  async initialize() {
+  private initPromise: Promise<void> | null = null;
+
+  // Concurrent callers share one initialization run
+  initialize(): Promise<void> {
+    if (!this.initPromise) {
+      this.initPromise = this.runInitialize();
+    }
+    return this.initPromise;
+  }
+
+  private joinPath(dirUri: string, fileName: string): string {
+    return dirUri.endsWith("/") ? `${dirUri}${fileName}` : `${dirUri}/${fileName}`;
+  }
+
+  private async ensureCacheDir(): Promise<void> {
+    if (!this.cacheDir) return;
+    // The OS can purge the cache folder at any time
+    try {
+      const dirInfo = await FileSystem.getInfoAsync(this.cacheDir.uri);
+      if (!dirInfo.exists) {
+        await FileSystem.makeDirectoryAsync(this.cacheDir.uri, {
+          intermediates: true,
+        });
+      }
+    } catch (err) {
+      console.log("📦 Could not ensure cache directory:", err);
+    }
+  }
+
+  private async runInitialize() {
     if (this.initialized) return;
 
     try {
@@ -177,37 +206,55 @@ class SoundCacheManager {
     this.downloadQueue.add(soundId);
     this.downloadStartTimes.set(soundId, Date.now()); // Track download start time
 
-    try {
-      const fileName = `sound_${soundId}.mp3`;
-      const filePath = `${this.cacheDir.uri}/${fileName}`;
+    const fileName = `sound_${soundId}.mp3`;
+    const filePath = this.joinPath(this.cacheDir.uri, fileName);
+    // Download to a temp file so a failed/partial download is never used for playback
+    const tempPath = `${filePath}.part`;
 
+    try {
       console.log(`📦 Downloading sound ${soundId} from ${remoteUrl}`);
 
-      // Use expo-file-system's downloadAsync with timeout
-      // This is the proper React Native way to download files
-      const downloadPromise = FileSystem.downloadAsync(remoteUrl, filePath);
+      await this.ensureCacheDir();
 
-      // Add 30-second timeout to prevent indefinite hanging
-      const timeoutPromise = new Promise<never>((_, reject) =>
-        setTimeout(
+      const download = FileSystem.createDownloadResumable(remoteUrl, tempPath);
+
+      let timeoutId: ReturnType<typeof setTimeout> | undefined;
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        timeoutId = setTimeout(
           () => reject(new Error("Download timeout - 30 seconds exceeded")),
           30000,
-        ),
-      );
+        );
+      });
 
+      let result: Awaited<ReturnType<typeof download.downloadAsync>>;
       try {
-        await Promise.race([downloadPromise, timeoutPromise]);
-        console.log(`📦 Sound ${soundId} download completed`);
+        result = await Promise.race([download.downloadAsync(), timeoutPromise]);
       } catch (downloadError) {
-        if (
-          downloadError instanceof Error &&
-          downloadError.message.includes("timeout")
-        ) {
-          console.error(`📦 Sound ${soundId} download timed out`);
-          throw downloadError;
-        }
+        // Stop the transfer so it can't keep writing after we give up
+        await download.pauseAsync().catch(() => {});
         throw downloadError;
+      } finally {
+        if (timeoutId) clearTimeout(timeoutId);
       }
+
+      // downloadAsync resolves on HTTP errors (404/500) instead of throwing
+      if (!result || result.status < 200 || result.status >= 300) {
+        throw new Error(
+          `Download failed with HTTP status ${result?.status ?? "unknown"}`,
+        );
+      }
+
+      const tempInfo = await FileSystem.getInfoAsync(tempPath);
+      if (
+        !tempInfo.exists ||
+        tempInfo.isDirectory === true ||
+        (tempInfo as any).size === 0
+      ) {
+        throw new Error(`Downloaded file is missing or empty at ${tempPath}`);
+      }
+
+      await FileSystem.deleteAsync(filePath, { idempotent: true });
+      await FileSystem.moveAsync({ from: tempPath, to: filePath });
 
       // Verify file exists after download
       const fileInfo = await FileSystem.getInfoAsync(filePath);
@@ -237,13 +284,8 @@ class SoundCacheManager {
 
       // Clean up partial file on failure
       try {
-        const fileName = `sound_${soundId}.mp3`;
-        const filePath = `${this.cacheDir.uri}/${fileName}`;
-        const fileInfo = await FileSystem.getInfoAsync(filePath);
-        if (fileInfo.exists) {
-          await FileSystem.deleteAsync(filePath);
-          console.log(`📦 Cleaned up failed download for sound ${soundId}`);
-        }
+        await FileSystem.deleteAsync(tempPath, { idempotent: true });
+        console.log(`📦 Cleaned up failed download for sound ${soundId}`);
       } catch (cleanupError) {
         console.log(`📦 Could not clean up failed download: ${cleanupError}`);
       }
@@ -376,24 +418,6 @@ class SoundCacheManager {
     return cached ? cached.localUri : null;
   }
 
-  private verifyCacheFile(soundId: number, cachedUri: string): void {
-    // Fire-and-forget file verification
-    (async () => {
-      try {
-        const fileInfo = await FileSystem.getInfoAsync(cachedUri);
-        if (!fileInfo.exists || fileInfo.isDirectory) {
-          console.log(
-            `📦 Sound ${soundId}: Cache file no longer exists, removing`,
-          );
-          this.downloadedSounds.delete(soundId);
-          await this.saveCacheMetadata();
-        }
-      } catch (err) {
-        // Ignore errors
-      }
-    })();
-  }
-
   private checkAndCacheInBackground(
     soundItem: any,
     autoDownload: boolean,
@@ -475,15 +499,26 @@ class SoundCacheManager {
       `📦 Sound ${soundItem.id}: Getting source (prioritize=${prioritize})...`,
     );
 
-    // FAST PATH: Check in-memory cache first (< 1ms)
+    // Verify the file still exists (the OS can purge the cache folder) so a
+    // missing file falls back to streaming instead of failing playback
     const cachedUri = this.getCachedUri(soundItem.id);
     if (cachedUri) {
+      try {
+        const fileInfo = await FileSystem.getInfoAsync(cachedUri);
+        if (fileInfo.exists && !fileInfo.isDirectory) {
+          console.log(
+            `✅ Sound ${soundItem.id}: Cache hit, using ${cachedUri}`,
+          );
+          return { uri: cachedUri };
+        }
+      } catch {
+        // Treat as missing
+      }
       console.log(
-        `✅ Sound ${soundItem.id}: Instant cache hit, using ${cachedUri}`,
+        `📦 Sound ${soundItem.id}: Cache file no longer exists, removing`,
       );
-      // Verify file exists in background (don't block)
-      this.verifyCacheFile(soundItem.id, cachedUri);
-      return { uri: cachedUri };
+      this.downloadedSounds.delete(soundItem.id);
+      this.saveCacheMetadata();
     }
 
     // Return streaming URL immediately - DON'T BLOCK
