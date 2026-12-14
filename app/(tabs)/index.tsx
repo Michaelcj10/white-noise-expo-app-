@@ -2260,9 +2260,8 @@ export default function SoundsScreen() {
           style={[
             styles.proBanner,
             themeMode === "light" ? {
-              backgroundColor: "transparent",
-              borderColor: theme.accent,
-              borderWidth: 2,
+              backgroundColor: tokens.categoryColors.nature,
+              borderColor: tokens.categoryColors.nature,
             } : {
               backgroundColor: theme.accent,
               borderColor: theme.accentPressed,
@@ -2273,14 +2272,14 @@ export default function SoundsScreen() {
             <Ionicons 
               name="star" 
               size={24} 
-              color={themeMode === "light" ? theme.accent : getContrastText(theme.accent)}
+              color={themeMode === "light" ? "#000000" : getContrastText(theme.accent)}
               style={styles.proBannerIcon}
             />
             <View style={styles.proBannerContent}>
               <Text 
                 style={[
                   styles.proBannerTitle,
-                  { color: themeMode === "light" ? theme.accent : getContrastText(theme.accent) },
+                  { color: themeMode === "light" ? "#000000" : getContrastText(theme.accent) },
                 ]}
               >
                 Go Pro
@@ -2288,7 +2287,7 @@ export default function SoundsScreen() {
               <Text 
                 style={[
                   styles.proBannerSubtitle,
-                  { color: (themeMode === "light" ? theme.accent : getContrastText(theme.accent)) + "80" },
+                  { color: (themeMode === "light" ? "#000000" : getContrastText(theme.accent)) + "80" },
                 ]}
               >
                 All sounds, unlimited mixing
@@ -2298,7 +2297,7 @@ export default function SoundsScreen() {
           <Ionicons 
             name="chevron-forward" 
             size={20} 
-            color={themeMode === "light" ? theme.accent : getContrastText(theme.accent)}
+            color={themeMode === "light" ? "#000000" : getContrastText(theme.accent)}
           />
         </TouchableOpacity>
       )}
