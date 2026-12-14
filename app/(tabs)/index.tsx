@@ -2259,7 +2259,11 @@ export default function SoundsScreen() {
           activeOpacity={0.85}
           style={[
             styles.proBanner,
-            { 
+            themeMode === "light" ? {
+              backgroundColor: "transparent",
+              borderColor: theme.accent,
+              borderWidth: 2,
+            } : {
               backgroundColor: theme.accent,
               borderColor: theme.accentPressed,
             },
@@ -2269,14 +2273,14 @@ export default function SoundsScreen() {
             <Ionicons 
               name="star" 
               size={24} 
-              color={getContrastText(theme.accent)}
+              color={themeMode === "light" ? theme.accent : getContrastText(theme.accent)}
               style={styles.proBannerIcon}
             />
             <View style={styles.proBannerContent}>
               <Text 
                 style={[
                   styles.proBannerTitle,
-                  { color: getContrastText(theme.accent) },
+                  { color: themeMode === "light" ? theme.accent : getContrastText(theme.accent) },
                 ]}
               >
                 Go Pro
@@ -2284,7 +2288,7 @@ export default function SoundsScreen() {
               <Text 
                 style={[
                   styles.proBannerSubtitle,
-                  { color: getContrastText(theme.accent) + "80" },
+                  { color: (themeMode === "light" ? theme.accent : getContrastText(theme.accent)) + "80" },
                 ]}
               >
                 All sounds, unlimited mixing
@@ -2294,7 +2298,7 @@ export default function SoundsScreen() {
           <Ionicons 
             name="chevron-forward" 
             size={20} 
-            color={getContrastText(theme.accent)}
+            color={themeMode === "light" ? theme.accent : getContrastText(theme.accent)}
           />
         </TouchableOpacity>
       )}
