@@ -42,8 +42,10 @@ import {
   TouchableOpacity,
   useWindowDimensions,
   View,
+  PanResponder,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { tokens, getContrastText } from "../../theme/tokens";
 import { useBackgroundPlay } from "../../contexts/backgroundplay";
 import { themes, useTheme } from "../../contexts/themecontext";
 import {
@@ -113,7 +115,7 @@ const MixerModal = React.memo(function MixerModal({
     number,
     { sound: any; soundItem: any; volume: number; isMuted: boolean }
   >;
-  onToggleSound: (soundItem: any) => void;
+  onToggleSound: (soundItem: any) => void | Promise<void>;
   favorites: Set<number>;
   onToggleFavorite: (soundId: number) => void;
   pro: boolean;
@@ -128,7 +130,7 @@ const MixerModal = React.memo(function MixerModal({
   }, [activeSounds]);
 
   const handleToggleSound = useCallback(
-    (soundItem: any) => {
+    async (soundItem: any) => {
       setOptimisticToggles((prev) => {
         const newSet = new Set(prev);
         if (newSet.has(soundItem.id)) {
@@ -138,7 +140,18 @@ const MixerModal = React.memo(function MixerModal({
         }
         return newSet;
       });
-      onToggleSound(soundItem);
+      try {
+        await onToggleSound(soundItem);
+      } finally {
+        // Drop the optimistic flip once the toggle settles, including when it
+        // was rejected (max sounds, load failure) and activeSounds never changed
+        setOptimisticToggles((prev) => {
+          if (!prev.has(soundItem.id)) return prev;
+          const newSet = new Set(prev);
+          newSet.delete(soundItem.id);
+          return newSet;
+        });
+      }
     },
     [onToggleSound],
   );
@@ -601,6 +614,7 @@ const emptyStyles = StyleSheet.create({
 });
 
 /* ================== CATEGORY TAB ================== */
+/* ================== CATEGORY TAB ================== */
 const CategoryTab = React.memo(function CategoryTab({
   category,
   isSelected,
@@ -618,6 +632,10 @@ const CategoryTab = React.memo(function CategoryTab({
     ? customColor || theme.primary
     : theme.surface;
 
+  const textColor = isSelected
+    ? getContrastText(backgroundColor)
+    : theme.text;
+
   return (
     <TouchableOpacity
       style={[
@@ -625,12 +643,16 @@ const CategoryTab = React.memo(function CategoryTab({
         { backgroundColor, borderColor: theme.border },
       ]}
       onPress={onPress}
+      accessible={true}
+      accessibilityLabel={category}
+      accessibilityRole="tab"
+      accessibilityState={{ selected: isSelected }}
     >
       <Text
         style={[
           categoryStyles.text,
           {
-            color: isSelected ? "white" : theme.text,
+            color: textColor,
             fontWeight: isSelected ? "700" : "600",
           },
         ]}
@@ -649,6 +671,51 @@ const categoryStyles = StyleSheet.create({
     borderWidth: 1,
   },
   text: { fontSize: 14, fontWeight: "600" },
+});
+
+/* ================== ANIMATED LIST ITEM ================== */
+const AnimatedListItem = React.memo(function AnimatedListItem({
+  children,
+  delay,
+  shouldAnimate,
+}: {
+  children: React.ReactNode;
+  delay: number;
+  shouldAnimate: boolean;
+}) {
+  const fadeAnim = useRef(new Animated.Value(shouldAnimate ? 0 : 1)).current;
+  const translateXAnim = useRef(new Animated.Value(shouldAnimate ? 20 : 0))
+    .current;
+
+  useEffect(() => {
+    if (!shouldAnimate) return;
+
+    Animated.parallel([
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 500,
+        delay,
+        useNativeDriver: true,
+      }),
+      Animated.timing(translateXAnim, {
+        toValue: 0,
+        duration: 500,
+        delay,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [shouldAnimate, delay, fadeAnim, translateXAnim]);
+
+  return (
+    <Animated.View
+      style={{
+        opacity: fadeAnim,
+        transform: [{ translateX: translateXAnim }],
+      }}
+    >
+      {children}
+    </Animated.View>
+  );
 });
 
 /* ================== NETWORK & ANALYTICS ================== */
@@ -801,6 +868,14 @@ const controlStyles = StyleSheet.create({
 });
 
 /* ================== MAIN SCREEN ================== */
+type ActiveSoundData = {
+  id: number;
+  sound: any;
+  soundItem: any;
+  volume: number;
+  isMuted: boolean;
+};
+
 export default function SoundsScreen() {
   const { theme: baseTheme, themeMode } = useTheme();
   const { backgroundPlayEnabled } = useBackgroundPlay();
@@ -809,6 +884,7 @@ export default function SoundsScreen() {
     favoriteSoundId,
     setIsMainPlaying,
     setStopMainSounds,
+    stopQuickSounds,
   } = useQuickPlay();
 
   const insets = useSafeAreaInsets();
@@ -833,18 +909,9 @@ export default function SoundsScreen() {
   }, [textSize]);
 
   // State
-  const [activeSounds, setActiveSounds] = useState<
-    Map<
-      number,
-      {
-        id: number;
-        sound: any;
-        soundItem: any;
-        volume: number;
-        isMuted: boolean;
-      }
-    >
-  >(new Map());
+  const [activeSounds, setActiveSounds] = useState<Map<number, ActiveSoundData>>(
+    new Map(),
+  );
   const [selectedCategory, setSelectedCategory] = useState<
     SoundCategory | "Favourites"
   >(SOUND_CATEGORIES.ALL);
@@ -855,16 +922,36 @@ export default function SoundsScreen() {
   const [isInitialLoad, setIsInitialLoad] = useState(true);
   const [timerMinutes, setTimerMinutes] = useState<number | null>(null);
   const [timerSeconds, setTimerSeconds] = useState<number>(0);
+  // Bumped whenever a timer is (re)set so the countdown restarts even when the
+  // chosen duration is unchanged
+  const [timerResetToken, setTimerResetToken] = useState(0);
   const [timerModalVisible, setTimerModalVisible] = useState(false);
   const [mixerModalVisible, setMixerModalVisible] = useState(false);
   const [paywallOpen, setPaywallOpen] = useState(false);
   const [favorites, setFavorites] = useState<Set<number>>(new Set());
+  const [shouldAnimateList, setShouldAnimateList] = useState(false);
 
   // Refs
   const timerIntervalRef = useRef<any>(null);
+  const timerRemainingMsRef = useRef(0);
+  const timerEndsAtRef = useRef<number | null>(null);
   const playerSlide = useRef(new Animated.Value(300)).current;
   const overlayOpacity = useRef(new Animated.Value(0)).current;
   const activeSoundsRef = useRef(activeSounds);
+  const isPlayingRef = useRef(false);
+  // Latest play request; lets a newer tap supersede an in-flight load
+  const playRequestRef = useRef({ token: 0, soundId: -1 });
+  // Bumped by stop/pause/resume so in-flight async work can detect it is stale
+  const playbackEpochRef = useRef(0);
+  // Bumped only by stop, so a pause during loading doesn't discard the sound
+  const stopEpochRef = useRef(0);
+  const loadingSoundsRef = useRef<Set<number>>(new Set());
+  const fadeTokensRef = useRef(new WeakMap<object, number>());
+  const stallTimersRef = useRef<Map<number, ReturnType<typeof setTimeout>>>(
+    new Map(),
+  );
+  const resumeAllSoundsRef = useRef<() => Promise<void>>(async () => {});
+  const listAnimationEnabledRef = useRef(true);
 
   // RevenueCat
   const { isPro: pro, isLoading: revenueCatLoading } = useRevenueCat();
@@ -972,49 +1059,124 @@ export default function SoundsScreen() {
     }
   }, [backgroundPlayEnabled]);
 
-  // Fade functions
-  const fadeInSound = useCallback(
-    async (sound: any, targetVolume: number, duration: number = 1500) => {
-      if (!sound) return;
-      const steps = 30;
-      const stepDuration = duration / steps;
-      let currentStep = 0;
-
-      const fade = () => {
-        if (currentStep >= steps) {
-          sound.setVolumeAsync(targetVolume).catch(() => {});
-          return;
-        }
-        const progress = currentStep / steps;
-        sound.setVolumeAsync(targetVolume * progress).catch(() => {});
-        currentStep++;
-        setTimeout(fade, stepDuration);
-      };
-      fade();
+  // State helpers that keep refs in sync immediately, so async handlers never
+  // read a value that React hasn't re-rendered yet
+  const updateActiveSounds = useCallback(
+    (next: Map<number, ActiveSoundData>) => {
+      activeSoundsRef.current = next;
+      setActiveSounds(next);
     },
     [],
   );
 
-  const fadeOutSound = useCallback(
-    async (sound: any, startVolume: number, duration: number = 1500) => {
-      if (!sound) return;
-      const steps = 30;
-      const stepDuration = duration / steps;
-      let currentStep = 0;
+  const updatePlaying = useCallback((playing: boolean) => {
+    isPlayingRef.current = playing;
+    setIsPlaying(playing);
+  }, []);
 
-      const fade = () => {
-        if (currentStep >= steps) {
-          sound.setVolumeAsync(0).catch(() => {});
+  const updateLoading = useCallback((soundId: number, loading: boolean) => {
+    if (loading) {
+      loadingSoundsRef.current.add(soundId);
+    } else {
+      loadingSoundsRef.current.delete(soundId);
+    }
+    setLoadingSounds((prev) => {
+      if (prev.has(soundId) === loading) return prev;
+      const next = new Set(prev);
+      if (loading) {
+        next.add(soundId);
+      } else {
+        next.delete(soundId);
+      }
+      return next;
+    });
+  }, []);
+
+  const clearTimerState = useCallback(() => {
+    if (timerIntervalRef.current) {
+      clearInterval(timerIntervalRef.current);
+      timerIntervalRef.current = null;
+    }
+    timerEndsAtRef.current = null;
+    timerRemainingMsRef.current = 0;
+    setTimerMinutes(null);
+    setTimerSeconds(0);
+  }, []);
+
+  const clearStallTimer = useCallback((soundId: number) => {
+    const timer = stallTimersRef.current.get(soundId);
+    if (timer) {
+      clearTimeout(timer);
+      stallTimersRef.current.delete(soundId);
+    }
+  }, []);
+
+  // Fade functions. A new fade on the same sound cancels the previous one, and
+  // the returned promise resolves when the fade finishes or is cancelled.
+  const fadeSound = useCallback(
+    (sound: any, from: number, to: number, duration: number): Promise<void> =>
+      new Promise((resolve) => {
+        if (!sound) {
+          resolve();
           return;
         }
-        const progress = currentStep / steps;
-        sound.setVolumeAsync(startVolume * (1 - progress)).catch(() => {});
-        currentStep++;
-        setTimeout(fade, stepDuration);
-      };
-      fade();
-    },
+        const tokens = fadeTokensRef.current;
+        const token = (tokens.get(sound) ?? 0) + 1;
+        tokens.set(sound, token);
+
+        const steps = 30;
+        const stepDuration = duration / steps;
+        let currentStep = 0;
+
+        const tick = () => {
+          if (tokens.get(sound) !== token) {
+            resolve();
+            return;
+          }
+          if (currentStep >= steps) {
+            sound.setVolumeAsync(to).catch(() => {});
+            resolve();
+            return;
+          }
+          const progress = currentStep / steps;
+          sound.setVolumeAsync(from + (to - from) * progress).catch(() => {});
+          currentStep++;
+          setTimeout(tick, stepDuration);
+        };
+        tick();
+      }),
     [],
+  );
+
+  const cancelFade = useCallback((sound: any) => {
+    if (!sound) return;
+    const tokens = fadeTokensRef.current;
+    tokens.set(sound, (tokens.get(sound) ?? 0) + 1);
+  }, []);
+
+  const fadeInSound = useCallback(
+    (sound: any, targetVolume: number, duration: number = 1500) =>
+      fadeSound(sound, 0, targetVolume, duration),
+    [fadeSound],
+  );
+
+  const fadeOutSound = useCallback(
+    (sound: any, startVolume: number, duration: number = 1500) =>
+      fadeSound(sound, startVolume, 0, duration),
+    [fadeSound],
+  );
+
+  const unloadSound = useCallback(
+    async (sound: any) => {
+      if (!sound) return;
+      cancelFade(sound);
+      try {
+        sound.setOnPlaybackStatusUpdate(null);
+      } catch {}
+      await sound.stopAsync().catch(() => {});
+      await sound.unloadAsync().catch(() => {});
+    },
+    [cancelFade],
   );
 
   // Retry helper
@@ -1042,24 +1204,83 @@ export default function SoundsScreen() {
 
   // Cleanup sounds
   const cleanupExistingSounds = useCallback(async (): Promise<void> => {
-    if (activeSoundsRef.current.size === 0) return;
+    const existing = Array.from(activeSoundsRef.current.values());
+    if (existing.length === 0) return;
 
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    for (const [_id, data] of activeSoundsRef.current.entries()) {
-      if (data?.sound) {
-        try {
-          data.sound.setOnPlaybackStatusUpdate(null);
-          await data.sound.pauseAsync().catch(() => {});
-          await data.sound.stopAsync().catch(() => {});
-          await data.sound.unloadAsync().catch(() => {});
-        } catch {}
-      }
-    }
+    existing.forEach((data) => clearStallTimer(data.id));
+    await Promise.all(existing.map((data) => unloadSound(data?.sound)));
 
     try {
       await hidePlayingNotification();
     } catch {}
-  }, []);
+  }, [clearStallTimer, unloadSound]);
+
+  // Keeps UI state honest when the OS stops audio behind our back (calls,
+  // audio focus loss) or a sound errors out
+  const handleSoundStatus = useCallback(
+    (soundId: number, status: any) => {
+      const data = activeSoundsRef.current.get(soundId);
+      // Ignore sounds that aren't committed yet or were already removed
+      if (!data) return;
+
+      if (!status.isLoaded) {
+        if (!status.error) return;
+        clearStallTimer(soundId);
+        unloadSound(data.sound);
+        const next = new Map(activeSoundsRef.current);
+        next.delete(soundId);
+        updateActiveSounds(next);
+        showSnackbar(`${data.soundItem.name} stopped unexpectedly`);
+        if (next.size === 0) {
+          updatePlaying(false);
+          clearTimerState();
+          hidePlayingNotification().catch(() => {});
+        }
+        return;
+      }
+
+      if (status.isPlaying || status.isBuffering || !isPlayingRef.current) {
+        clearStallTimer(soundId);
+        return;
+      }
+      if (stallTimersRef.current.has(soundId)) return;
+
+      // Debounce: status flips briefly during normal start/seek
+      const timer = setTimeout(async () => {
+        stallTimersRef.current.delete(soundId);
+        if (!isPlayingRef.current) return;
+        const current = activeSoundsRef.current.get(soundId);
+        if (!current) return;
+        try {
+          const latest = await current.sound.getStatusAsync();
+          if (
+            latest.isLoaded &&
+            !latest.isPlaying &&
+            !latest.isBuffering &&
+            isPlayingRef.current
+          ) {
+            playbackEpochRef.current++;
+            updatePlaying(false);
+            activeSoundsRef.current.forEach((d) => {
+              d.sound.pauseAsync().catch(() => {});
+            });
+            showPlayingNotification(current.soundItem.name, true).catch(
+              () => {},
+            );
+          }
+        } catch {}
+      }, 1500);
+      stallTimersRef.current.set(soundId, timer);
+    },
+    [
+      clearStallTimer,
+      unloadSound,
+      updateActiveSounds,
+      updatePlaying,
+      clearTimerState,
+      showSnackbar,
+    ],
+  );
 
   // Load new sound
   const loadNewSound = useCallback(
@@ -1105,15 +1326,21 @@ export default function SoundsScreen() {
         false,
       );
 
+      let timedOut = false;
       const createSoundTimeout = new Promise<never>((_, reject) =>
-        setTimeout(
-          () =>
-            reject(
-              new Error("Audio creation timeout - audio system may be stalled"),
-            ),
-          10000,
-        ),
+        setTimeout(() => {
+          timedOut = true;
+          reject(
+            new Error("Audio creation timeout - audio system may be stalled"),
+          );
+        }, 10000),
       );
+      // If creation finishes after the timeout, nobody owns the sound, so unload it
+      createSoundPromise
+        .then((result) => {
+          if (timedOut) result.sound.unloadAsync().catch(() => {});
+        })
+        .catch(() => {});
 
       let newSound;
       try {
@@ -1128,24 +1355,54 @@ export default function SoundsScreen() {
         throw err;
       }
 
+      newSound.setOnPlaybackStatusUpdate((status: any) =>
+        handleSoundStatus(soundItem.id, status),
+      );
+
       return {
         sound: newSound,
         soundItem,
         volume: 0.5,
         isMuted: globalMuted,
         id: soundItem.id,
-      };
+      } as ActiveSoundData;
     },
-    [globalMuted, configureAudioSession],
+    [globalMuted, configureAudioSession, handleSoundStatus],
   );
 
   // ==================== SOUND CARD HANDLERS (MEMOIZED) ====================
+
+  // Used when playback can't continue and nothing is left to control
+  const resetPlayback = useCallback(() => {
+    activeSoundsRef.current.forEach((data) => clearStallTimer(data.id));
+    updateActiveSounds(new Map());
+    updatePlaying(false);
+    clearTimerState();
+    hidePlayingNotification().catch(() => {});
+  }, [clearStallTimer, updateActiveSounds, updatePlaying, clearTimerState]);
 
   const handlePlaySound = useCallback(
     async (soundItem: SoundItem) => {
       if (soundItem.premium && !pro) {
         safeAnalytics.trackPaywallViewed("premium_sound");
         setPaywallOpen(true);
+        return;
+      }
+
+      // Tapping the sound that is already selected must not reload it
+      const current = activeSoundsRef.current;
+      if (current.size === 1 && current.has(soundItem.id)) {
+        if (!isPlayingRef.current) {
+          await resumeAllSoundsRef.current();
+        }
+        return;
+      }
+
+      // Ignore repeat taps while this exact sound is still loading
+      if (
+        playRequestRef.current.soundId === soundItem.id &&
+        loadingSoundsRef.current.has(soundItem.id)
+      ) {
         return;
       }
 
@@ -1156,29 +1413,33 @@ export default function SoundsScreen() {
         "single",
       );
 
-      if (
-        activeSounds.size === 1 &&
-        activeSounds.has(soundItem.id) &&
-        isPlaying
-      ) {
-        return;
-      }
+      const token = playRequestRef.current.token + 1;
+      playRequestRef.current = { token, soundId: soundItem.id };
+      const stopEpoch = stopEpochRef.current;
+      // A newer tap or a stop while loading makes this request stale
+      const isStale = () =>
+        playRequestRef.current.token !== token ||
+        stopEpoch !== stopEpochRef.current;
 
-      setLoadingSounds((prev) => new Set(prev).add(soundItem.id));
-      setTimerMinutes(null);
-      setTimerSeconds(0);
+      updateLoading(soundItem.id, true);
 
       try {
-        const [, soundData] = await Promise.all([
+        // Quick play shares the audio session; don't let both play at once
+        await stopQuickSounds().catch(() => {});
+
+        const [, loadResult] = await Promise.allSettled([
           cleanupExistingSounds(),
           loadNewSound(soundItem),
         ]);
+        if (loadResult.status === "rejected") {
+          throw loadResult.reason;
+        }
+        const soundData = loadResult.value;
 
-        setLoadingSounds((prev) => {
-          const newSet = new Set(prev);
-          newSet.delete(soundItem.id);
-          return newSet;
-        });
+        if (isStale()) {
+          await unloadSound(soundData.sound);
+          return;
+        }
 
         const playSuccess = await retryAudioOperation(
           () => soundData.sound.playAsync(),
@@ -1187,29 +1448,40 @@ export default function SoundsScreen() {
           500,
         );
 
+        if (isStale()) {
+          await unloadSound(soundData.sound);
+          return;
+        }
+
         if (!playSuccess) {
+          await unloadSound(soundData.sound);
+          // The previous sounds were already unloaded to make room
+          resetPlayback();
           showSnackbar(`Failed to play ${soundItem.name}`);
           return;
         }
 
+        playbackEpochRef.current++;
         fadeInSound(
           soundData.sound,
           soundData.isMuted ? 0 : soundData.volume,
           500,
         );
 
-        const newActiveSounds = new Map();
+        const newActiveSounds = new Map<number, ActiveSoundData>();
         newActiveSounds.set(soundItem.id, soundData);
 
-        setActiveSounds(newActiveSounds);
-        setIsPlaying(true);
+        updateActiveSounds(newActiveSounds);
+        updatePlaying(true);
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         setSelectedSounds(new Set());
 
         showPlayingNotification(soundItem.name, false).catch(() => {});
 
         // Auto-cache remote sounds for offline use after successful playback
         // Skip local sounds (isLocal: true) as they're already bundled with the app
-        if (!soundItem.isLocal) {
+        // Respect the free-tier download limit
+        if (!soundItem.isLocal && soundCache.canDownloadMore(pro)) {
           InteractionManager.runAfterInteractions(() => {
             setTimeout(() => {
               soundCache
@@ -1227,20 +1499,34 @@ export default function SoundsScreen() {
         }
       } catch (error) {
         console.error("🔴 Playback error for sound:", soundItem.name, error);
-        setLoadingSounds((prev) => {
-          const newSet = new Set(prev);
-          newSet.delete(soundItem.id);
-          return newSet;
-        });
-        showNotification("Playback Error", "Could not play sound.", "error");
+        // The previous sounds were already unloaded to make room, so don't
+        // leave the UI pointing at them
+        if (!isStale()) {
+          resetPlayback();
+          showNotification("Playback Error", "Could not play sound.", "error");
+        }
+      } finally {
+        // Keep the spinner if a newer request for the same sound owns it
+        if (
+          playRequestRef.current.token === token ||
+          playRequestRef.current.soundId !== soundItem.id
+        ) {
+          updateLoading(soundItem.id, false);
+        }
       }
     },
     [
       pro,
+      stopQuickSounds,
       cleanupExistingSounds,
       loadNewSound,
       retryAudioOperation,
       fadeInSound,
+      unloadSound,
+      updateLoading,
+      updateActiveSounds,
+      updatePlaying,
+      resetPlayback,
       showSnackbar,
       showNotification,
     ],
@@ -1262,6 +1548,7 @@ export default function SoundsScreen() {
         if (newFavorites.has(soundId)) {
           newFavorites.delete(soundId);
           safeAnalytics.trackFavoriteRemoved(soundId, sound?.name || "Unknown");
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 
           // Reset to all sounds if removing last favorite while viewing Favourites
           if (newFavorites.size === 0 && selectedCategory === "Favourites") {
@@ -1275,6 +1562,7 @@ export default function SoundsScreen() {
             isPremium,
           );
           safeAnalytics.incrementUserProperty("total_favorites_added", 1);
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
         }
 
         // Save to storage
@@ -1292,151 +1580,290 @@ export default function SoundsScreen() {
   // ==================== PLAYBACK CONTROLS ====================
 
   const pauseAllSounds = useCallback(async () => {
-    for (const [, data] of activeSounds.entries()) {
-      if (data?.sound) {
-        await fadeOutSound(data.sound, data.volume, 1000);
-        await data.sound.pauseAsync().catch(() => {});
-      }
-    }
-    setIsPlaying(false);
-    safeAnalytics.trackSoundPaused();
+    const sounds = Array.from(activeSoundsRef.current.values());
+    if (sounds.length === 0) return;
 
-    const firstSound = Array.from(activeSounds.values())[0];
-    if (firstSound?.soundItem?.name) {
-      showPlayingNotification(firstSound.soundItem.name, true).catch(() => {});
+    const epoch = ++playbackEpochRef.current;
+    // Flip state first so the UI responds immediately and stall detection
+    // doesn't mistake our own pause for an interruption
+    updatePlaying(false);
+    safeAnalytics.trackSoundPaused();
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+    if (sounds[0]?.soundItem?.name) {
+      showPlayingNotification(sounds[0].soundItem.name, true).catch(() => {});
     }
-  }, [activeSounds, fadeOutSound]);
+
+    await Promise.all(
+      sounds.map((data) => fadeOutSound(data.sound, data.volume, 1000)),
+    );
+
+    // A resume or stop during the fade supersedes this pause
+    if (epoch !== playbackEpochRef.current) return;
+
+    await Promise.all(
+      sounds.map((data) => data.sound.pauseAsync().catch(() => {})),
+    );
+  }, [fadeOutSound, updatePlaying]);
 
   const resumeAllSounds = useCallback(async () => {
-    for (const [, data] of activeSounds.entries()) {
-      if (data?.sound) {
-        await data.sound.setVolumeAsync(0);
-        await retryAudioOperation(
+    const sounds = Array.from(activeSoundsRef.current.values());
+    if (sounds.length === 0) return;
+
+    const epoch = ++playbackEpochRef.current;
+
+    // The session can go stale after an interruption or long idle
+    await configureAudioSession();
+
+    const results = await Promise.all(
+      sounds.map(async (data) => {
+        cancelFade(data.sound);
+        await data.sound.setVolumeAsync(0).catch(() => {});
+        const played = await retryAudioOperation(
           () => data.sound.playAsync(),
           "Resume",
           3,
           300,
         );
-        fadeInSound(data.sound, data.volume, 1000);
-      }
-    }
-    setIsPlaying(true);
-    safeAnalytics.trackSoundResumed();
+        return !!played;
+      }),
+    );
 
-    const firstSound = Array.from(activeSounds.values())[0];
-    if (firstSound?.soundItem?.name) {
-      showPlayingNotification(firstSound.soundItem.name, false).catch(() => {});
+    // A pause or stop while resuming supersedes this resume
+    if (epoch !== playbackEpochRef.current) return;
+
+    if (!results.some(Boolean)) {
+      showSnackbar("Couldn't resume playback");
+      return;
     }
-  }, [activeSounds, retryAudioOperation, fadeInSound]);
+
+    sounds.forEach((data, index) => {
+      if (results[index]) {
+        fadeInSound(data.sound, data.isMuted ? 0 : data.volume, 1000);
+      }
+    });
+    updatePlaying(true);
+    safeAnalytics.trackSoundResumed();
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+    if (sounds[0]?.soundItem?.name) {
+      showPlayingNotification(sounds[0].soundItem.name, false).catch(() => {});
+    }
+  }, [
+    configureAudioSession,
+    cancelFade,
+    retryAudioOperation,
+    fadeInSound,
+    showSnackbar,
+    updatePlaying,
+  ]);
+
+  useEffect(() => {
+    resumeAllSoundsRef.current = resumeAllSounds;
+  }, [resumeAllSounds]);
 
   const stopAllSounds = useCallback(async () => {
-    const soundCount = activeSoundsRef.current.size;
+    const sounds = Array.from(activeSoundsRef.current.values());
+    const soundCount = sounds.length;
 
-    if (timerIntervalRef.current) {
-      clearInterval(timerIntervalRef.current);
-      timerIntervalRef.current = null;
-    }
+    // Invalidate any in-flight load, fade or pause/resume
+    stopEpochRef.current++;
+    playbackEpochRef.current++;
+    playRequestRef.current = {
+      token: playRequestRef.current.token + 1,
+      soundId: -1,
+    };
 
-    for (const [, data] of activeSoundsRef.current.entries()) {
-      if (data?.sound) {
-        try {
-          data.sound.setOnPlaybackStatusUpdate(null);
-          await data.sound.pauseAsync().catch(() => {});
-          await data.sound.stopAsync().catch(() => {});
-          await data.sound.unloadAsync().catch(() => {});
-        } catch {}
-      }
-    }
+    clearTimerState();
+    stallTimersRef.current.forEach((timer) => clearTimeout(timer));
+    stallTimersRef.current.clear();
+    loadingSoundsRef.current.clear();
+    setLoadingSounds(new Set());
 
-    setActiveSounds(new Map());
-    setIsPlaying(false);
-    setTimerMinutes(null);
-    setTimerSeconds(0);
+    // Update the UI first, then tear down the players
+    updateActiveSounds(new Map());
+    updatePlaying(false);
     setGlobalMuted(false);
+    if (soundCount > 0) {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    }
+
+    await Promise.all(sounds.map((data) => unloadSound(data?.sound)));
 
     if (soundCount > 0) {
       safeAnalytics.trackAllSoundsStopped(soundCount);
     }
 
     hidePlayingNotification().catch(() => {});
-  }, []);
+  }, [clearTimerState, updateActiveSounds, updatePlaying, unloadSound]);
+
+  // Gentle stop for the sleep timer so audio doesn't cut out abruptly
+  const fadeOutAndStop = useCallback(async () => {
+    const sounds = Array.from(activeSoundsRef.current.values());
+    if (sounds.length === 0) return;
+
+    const epoch = ++playbackEpochRef.current;
+    clearTimerState();
+
+    await Promise.all(
+      sounds.map((data) => fadeOutSound(data.sound, data.volume, 4000)),
+    );
+
+    // The user acted during the fade (pause/resume/new sound/stop)
+    if (epoch !== playbackEpochRef.current) return;
+
+    await stopAllSounds();
+  }, [clearTimerState, fadeOutSound, stopAllSounds]);
 
   const toggleSoundInMixer = useCallback(
     async (soundItem: any) => {
-      const newActiveSounds = new Map(activeSounds);
+      const current = activeSoundsRef.current;
 
-      if (newActiveSounds.has(soundItem.id)) {
-        const data = newActiveSounds.get(soundItem.id);
-        if (data?.sound) {
-          data.sound.setOnPlaybackStatusUpdate(null);
-          await data.sound.stopAsync().catch(() => {});
-          await data.sound.unloadAsync().catch(() => {});
+      if (current.has(soundItem.id)) {
+        const data = current.get(soundItem.id);
+        clearStallTimer(soundItem.id);
+
+        const next = new Map(current);
+        next.delete(soundItem.id);
+        updateActiveSounds(next);
+
+        if (next.size === 0) {
+          updatePlaying(false);
+          clearTimerState();
+          hidePlayingNotification().catch(() => {});
+        } else {
+          // Keep the notification pointing at a sound that is still active
+          const firstName = Array.from(next.values())[0]?.soundItem?.name;
+          if (firstName) {
+            showPlayingNotification(firstName, !isPlayingRef.current).catch(
+              () => {},
+            );
+          }
         }
-        newActiveSounds.delete(soundItem.id);
-        setActiveSounds(newActiveSounds);
-      } else {
-        if (newActiveSounds.size >= 3) {
-          showSnackbar("Maximum 3 sounds can be mixed together");
+
+        await unloadSound(data?.sound);
+        return;
+      }
+
+      if (soundItem.premium && !pro) {
+        safeAnalytics.trackPaywallViewed("premium_sound");
+        setPaywallOpen(true);
+        return;
+      }
+
+      if (current.size >= 3) {
+        showSnackbar("Maximum 3 sounds can be mixed together");
+        return;
+      }
+
+      if (loadingSoundsRef.current.has(soundItem.id)) return;
+
+      const stopEpoch = stopEpochRef.current;
+      const isStale = () => stopEpoch !== stopEpochRef.current;
+      updateLoading(soundItem.id, true);
+
+      try {
+        if (current.size === 0) {
+          await stopQuickSounds().catch(() => {});
+        }
+
+        const soundData = await loadNewSound(soundItem);
+
+        if (isStale() || activeSoundsRef.current.size >= 3) {
+          await unloadSound(soundData.sound);
+          if (!isStale()) {
+            showSnackbar("Maximum 3 sounds can be mixed together");
+          }
           return;
         }
 
-        setLoadingSounds((prev) => new Set(prev).add(soundItem.id));
+        // Join playback if it is running, or start it if the mixer is empty.
+        // While paused the new sound stays paused with the others.
+        const shouldPlay =
+          isPlayingRef.current || activeSoundsRef.current.size === 0;
 
-        try {
-          const soundData = await loadNewSound(soundItem);
+        if (shouldPlay) {
+          const playSuccess = await retryAudioOperation(
+            () => soundData.sound.playAsync(),
+            "Mixer play",
+            3,
+            500,
+          );
 
-          setLoadingSounds((prev) => {
-            const newSet = new Set(prev);
-            newSet.delete(soundItem.id);
-            return newSet;
-          });
-
-          if (isPlaying) {
-            await retryAudioOperation(
-              () => soundData.sound.playAsync(),
-              "Mixer play",
-              3,
-              500,
-            );
+          if (isStale()) {
+            await unloadSound(soundData.sound);
+            return;
           }
 
-          newActiveSounds.set(soundItem.id, soundData);
-          setActiveSounds(newActiveSounds);
-        } catch {
-          setLoadingSounds((prev) => {
-            const newSet = new Set(prev);
-            newSet.delete(soundItem.id);
-            return newSet;
-          });
-          showNotification("Playback Error", "Could not load sound.", "error");
-        }
-      }
+          if (!playSuccess) {
+            await unloadSound(soundData.sound);
+            showNotification(
+              "Playback Error",
+              "Could not load sound.",
+              "error",
+            );
+            return;
+          }
 
-      if (newActiveSounds.size > 0 && !isPlaying) {
-        setIsPlaying(true);
-      } else if (newActiveSounds.size === 0) {
-        setIsPlaying(false);
+          // Sounds are created silent, so fade in or it would never be heard
+          fadeInSound(
+            soundData.sound,
+            soundData.isMuted ? 0 : soundData.volume,
+            500,
+          );
+        }
+
+        const next = new Map(activeSoundsRef.current);
+        next.set(soundItem.id, soundData);
+        updateActiveSounds(next);
+
+        if (shouldPlay && !isPlayingRef.current) {
+          playbackEpochRef.current++;
+          updatePlaying(true);
+          showPlayingNotification(soundItem.name, false).catch(() => {});
+        }
+      } catch {
+        showNotification("Playback Error", "Could not load sound.", "error");
+      } finally {
+        updateLoading(soundItem.id, false);
       }
     },
     [
-      activeSounds,
-      isPlaying,
+      pro,
       loadNewSound,
       retryAudioOperation,
+      fadeInSound,
+      unloadSound,
+      stopQuickSounds,
+      clearStallTimer,
+      clearTimerState,
+      updateActiveSounds,
+      updatePlaying,
+      updateLoading,
       showSnackbar,
       showNotification,
     ],
   );
 
-  const handleSetTimer = useCallback((minutes: number | null) => {
-    if (minutes === null) {
-      safeAnalytics.trackTimerCleared();
-    } else {
+  const handleSetTimer = useCallback(
+    (minutes: number | null) => {
+      if (minutes === null) {
+        safeAnalytics.trackTimerCleared();
+        clearTimerState();
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        return;
+      }
+
       safeAnalytics.trackTimerSet(minutes);
-    }
-    setTimerMinutes(minutes);
-    setTimerSeconds(minutes ? minutes * 60 : 0);
-  }, []);
+      timerRemainingMsRef.current = minutes * 60 * 1000;
+      timerEndsAtRef.current = null;
+      setTimerMinutes(minutes);
+      setTimerSeconds(minutes * 60);
+      setTimerResetToken((token) => token + 1);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    },
+    [clearTimerState],
+  );
 
   // Category selection
   const handleSelectCategory = useCallback(
@@ -1460,21 +1887,20 @@ export default function SoundsScreen() {
 
   // ==================== EFFECTS ====================
 
-  // Initialize audio
+  // Initialize sound cache and notifications once
   useEffect(() => {
-    let mounted = true;
-    const initAudio = async () => {
-      if (!mounted) return;
+    const initServices = async () => {
       try {
         await soundCache.initialize();
-        await configureAudioSession();
         setupAudioNotifications();
       } catch {}
     };
-    initAudio();
-    return () => {
-      mounted = false;
-    };
+    initServices();
+  }, []);
+
+  // (Re)configure the audio session when background play changes
+  useEffect(() => {
+    configureAudioSession();
   }, [configureAudioSession]);
 
   // Load favorites
@@ -1489,14 +1915,36 @@ export default function SoundsScreen() {
           }
         }
       } catch {}
-      setTimeout(() => setIsInitialLoad(false), 800);
+      setTimeout(() => {
+        setIsInitialLoad(false);
+        // Trigger animations on initial load after favorites load
+        setShouldAnimateList(true);
+        listAnimationEnabledRef.current = true;
+      }, 800);
     };
     loadFavorites();
   }, []);
 
-  // Reload favorites on focus
+  // Reset animation flag after initial load animations complete
+  useEffect(() => {
+    if (!isInitialLoad) {
+      const timer = setTimeout(() => {
+        listAnimationEnabledRef.current = false;
+        setShouldAnimateList(false);
+      }, 2000);
+      return () => clearTimeout(timer);
+    }
+  }, [isInitialLoad]);
+
+  // Reload favorites on focus and trigger list animations
   useFocusEffect(
     useCallback(() => {
+      // Only animate on tab focus if not the initial load
+      if (!isInitialLoad) {
+        setShouldAnimateList(true);
+        listAnimationEnabledRef.current = true;
+      }
+
       const loadFavorites = async () => {
         try {
           const stored = await Storage.getItem(FAVORITES_KEY);
@@ -1509,39 +1957,63 @@ export default function SoundsScreen() {
         } catch {}
       };
       loadFavorites();
-    }, []),
+
+      // Reset animation flag after animations complete (tab focus)
+      if (!isInitialLoad) {
+        const timer = setTimeout(() => {
+          listAnimationEnabledRef.current = false;
+          setShouldAnimateList(false);
+        }, 2000);
+        return () => clearTimeout(timer);
+      }
+    }, [isInitialLoad]),
   );
 
-  // Timer effect
+  // Timer effect. Counts down against a wall-clock end time so throttled or
+  // delayed JS timers can't stretch the countdown, and keeps the remaining
+  // time across pause/resume.
   useEffect(() => {
     if (timerIntervalRef.current) {
       clearInterval(timerIntervalRef.current);
+      timerIntervalRef.current = null;
     }
 
-    if (timerMinutes !== null && isPlaying) {
-      let remaining = timerMinutes * 60;
-      timerIntervalRef.current = setInterval(() => {
-        remaining--;
-        setTimerSeconds(remaining);
-        if (remaining <= 0) {
-          safeAnalytics.trackTimerCompleted(timerMinutes);
+    if (timerMinutes === null || !isPlaying) return;
+
+    const endsAt = Date.now() + timerRemainingMsRef.current;
+    timerEndsAtRef.current = endsAt;
+
+    const tick = () => {
+      // A newer timer replaced this one
+      if (timerEndsAtRef.current !== endsAt) return;
+
+      const remaining = Math.max(0, endsAt - Date.now());
+      timerRemainingMsRef.current = remaining;
+      setTimerSeconds(Math.ceil(remaining / 1000));
+
+      if (remaining <= 0) {
+        if (timerIntervalRef.current) {
+          clearInterval(timerIntervalRef.current);
+          timerIntervalRef.current = null;
         }
-      }, 1000);
-    }
+        timerEndsAtRef.current = null;
+        safeAnalytics.trackTimerCompleted(timerMinutes);
+        fadeOutAndStop();
+      }
+    };
+    timerIntervalRef.current = setInterval(tick, 1000);
 
     return () => {
       if (timerIntervalRef.current) {
         clearInterval(timerIntervalRef.current);
+        timerIntervalRef.current = null;
+      }
+      if (timerEndsAtRef.current === endsAt) {
+        timerRemainingMsRef.current = Math.max(0, endsAt - Date.now());
+        timerEndsAtRef.current = null;
       }
     };
-  }, [timerMinutes, isPlaying]);
-
-  // Timer completion
-  useEffect(() => {
-    if (timerMinutes !== null && timerSeconds === 0 && isPlaying) {
-      stopAllSounds();
-    }
-  }, [timerSeconds, timerMinutes, isPlaying, stopAllSounds]);
+  }, [timerMinutes, isPlaying, timerResetToken, fadeOutAndStop]);
 
   // Sync playing state
   useEffect(() => {
@@ -1595,6 +2067,41 @@ export default function SoundsScreen() {
     }
   }, [activeSounds.size, selectedSounds.size, playerSlide, overlayOpacity]);
 
+  // Pan responder for swipe-down to close
+  const panResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => activeSounds.size > 0 || selectedSounds.size > 0,
+      onMoveShouldSetPanResponder: (_, { dy }) => Math.abs(dy) > 10,
+      onPanResponderMove: (_, { dy }) => {
+        // Allow swiping down (positive dy)
+        if (dy > 0) {
+          playerSlide.setValue(Math.min(dy, 300));
+        }
+      },
+      onPanResponderRelease: (_, { dy, vy }) => {
+        // If swiped down more than 80px or velocity > 1.5, close the player
+        if (dy > 80 || vy > 1.5) {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          stopAllSounds();
+          Animated.timing(playerSlide, {
+            toValue: 300,
+            duration: 200,
+            easing: Easing.in(Easing.ease),
+            useNativeDriver: true,
+          }).start();
+        } else {
+          // Snap back to open
+          Animated.spring(playerSlide, {
+            toValue: 0,
+            tension: 50,
+            friction: 8,
+            useNativeDriver: true,
+          }).start();
+        }
+      },
+    }),
+  ).current;
+
   // Clear selected when active changes
   useEffect(() => {
     if (activeSounds.size > 0) {
@@ -1634,9 +2141,11 @@ export default function SoundsScreen() {
         } catch {}
       }
 
-      // Pause sounds when going to background (if background play disabled)
+      // Pause sounds when going to background (if background play disabled).
+      // "inactive" is excluded: on iOS it also fires for permission dialogs,
+      // Control Center and the app switcher while the app is still visible.
       if (
-        (nextAppState === "background" || nextAppState === "inactive") &&
+        nextAppState === "background" &&
         !backgroundPlayEnabled &&
         activeSoundsRef.current.size > 0
       ) {
@@ -1680,17 +2189,23 @@ export default function SoundsScreen() {
     };
   }, []);
 
-  // Update ref to track current activeSounds
-  useEffect(() => {
-    activeSoundsRef.current = activeSounds;
-  }, [activeSounds]);
+  // activeSoundsRef is updated synchronously via updateActiveSounds
 
   // Cleanup on unmount
   useEffect(() => {
+    const stallTimers = stallTimersRef.current;
     return () => {
+      stallTimers.forEach((timer) => clearTimeout(timer));
+      stallTimers.clear();
+      if (timerIntervalRef.current) {
+        clearInterval(timerIntervalRef.current);
+        timerIntervalRef.current = null;
+      }
       activeSoundsRef.current.forEach((data) => {
+        data.sound.setOnPlaybackStatusUpdate(null);
         data.sound.unloadAsync().catch(() => {});
       });
+      hidePlayingNotification().catch(() => {});
     };
   }, []);
 
@@ -1739,22 +2254,49 @@ export default function SoundsScreen() {
 
       {/* Pro banner */}
       {!revenueCatLoading && !pro && (
-        <View
+        <TouchableOpacity
+          onPress={openPaywall}
+          activeOpacity={0.85}
           style={[
             styles.proBanner,
-            { backgroundColor: themeMode === "light" ? "#8a9ae8" : "#6C7CE0" },
+            { 
+              backgroundColor: theme.accent,
+              borderColor: theme.accentPressed,
+            },
           ]}
         >
-          <TouchableOpacity
-            onPress={openPaywall}
-            style={styles.proBannerTouchable}
-          >
-            <Ionicons name="star" size={20} color="#fff" />
-            <Text style={styles.proBannerText}>
-              Upgrade to Pro - Unlock 44 Premium Sounds
-            </Text>
-          </TouchableOpacity>
-        </View>
+          <View style={styles.proBannerLeft}>
+            <Ionicons 
+              name="star" 
+              size={24} 
+              color={getContrastText(theme.accent)}
+              style={styles.proBannerIcon}
+            />
+            <View style={styles.proBannerContent}>
+              <Text 
+                style={[
+                  styles.proBannerTitle,
+                  { color: getContrastText(theme.accent) },
+                ]}
+              >
+                Go Pro
+              </Text>
+              <Text 
+                style={[
+                  styles.proBannerSubtitle,
+                  { color: getContrastText(theme.accent) + "80" },
+                ]}
+              >
+                All sounds, unlimited mixing
+              </Text>
+            </View>
+          </View>
+          <Ionicons 
+            name="chevron-forward" 
+            size={20} 
+            color={getContrastText(theme.accent)}
+          />
+        </TouchableOpacity>
       )}
 
       {/* Category tabs */}
@@ -1836,34 +2378,39 @@ export default function SoundsScreen() {
             numColumns={isTablet ? 2 : 1}
             key={isTablet ? "tablet-2col" : "mobile-1col"}
             renderItem={({ item: soundItem, index }) => (
-              <View
-                style={
-                  isTablet
-                    ? {
-                        flex: 1,
-                        marginLeft: index % 2 === 1 ? 6 : 0,
-                        marginRight: index % 2 === 0 ? 6 : 0,
-                      }
-                    : undefined
-                }
+              <AnimatedListItem
+                delay={Math.min(index * 50, 300)}
+                shouldAnimate={shouldAnimateList}
               >
-                <SoundCard
-                  soundItem={soundItem as SoundItem}
-                  isActive={activeSounds.has(soundItem.id)}
-                  isLoading={loadingSounds.has(soundItem.id)}
-                  isFavorite={favorites.has(soundItem.id)}
-                  isQuickPlayActive={
-                    isQuickPlaying && favoriteSoundId === String(soundItem.id)
+                <View
+                  style={
+                    isTablet
+                      ? {
+                          flex: 1,
+                          marginLeft: index % 2 === 1 ? 6 : 0,
+                          marginRight: index % 2 === 0 ? 6 : 0,
+                        }
+                      : undefined
                   }
-                  isPro={pro}
-                  theme={theme}
-                  themeMode={themeMode}
-                  scaledNameSize={scaledFontSizes.name}
-                  scaledDescSize={scaledFontSizes.description}
-                  onPress={handlePlaySound}
-                  onFavorite={handleToggleFavorite}
-                />
-              </View>
+                >
+                  <SoundCard
+                    soundItem={soundItem as SoundItem}
+                    isActive={activeSounds.has(soundItem.id)}
+                    isLoading={loadingSounds.has(soundItem.id)}
+                    isFavorite={favorites.has(soundItem.id)}
+                    isQuickPlayActive={
+                      isQuickPlaying && favoriteSoundId === String(soundItem.id)
+                    }
+                    isPro={pro}
+                    theme={theme}
+                    themeMode={themeMode}
+                    scaledNameSize={scaledFontSizes.name}
+                    scaledDescSize={scaledFontSizes.description}
+                    onPress={handlePlaySound}
+                    onFavorite={handleToggleFavorite}
+                  />
+                </View>
+              </AnimatedListItem>
             )}
             keyExtractor={(item) => String(item.id)}
             showsVerticalScrollIndicator={false}
@@ -1875,16 +2422,20 @@ export default function SoundsScreen() {
       {/* Player controls */}
       {(activeSounds.size > 0 || selectedSounds.size > 0) && (
         <Animated.View
+          {...panResponder.panHandlers}
           style={[
             styles.playerControls,
             isTablet && styles.playerControlsTablet,
             {
-              backgroundColor: theme.background,
+              backgroundColor: theme.surface,
               borderColor: theme.border,
               transform: [{ translateY: playerSlide }],
             },
           ]}
         >
+          {/* Drag handle indicator */}
+          <View style={[styles.dragHandle, { backgroundColor: theme.border }]} />
+
           {timerMinutes !== null && (
             <View style={styles.timerDisplay}>
               <Ionicons name="timer-outline" size={14} color={theme.primary} />
@@ -2093,51 +2644,77 @@ export default function SoundsScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  bannerContainer: { marginTop: 12, marginHorizontal: 16 },
+  bannerContainer: { marginTop: tokens.spacing.md, marginHorizontal: tokens.spacing.lg },
   proBanner: {
     flexDirection: "row",
     alignItems: "center",
-    padding: 16,
-    borderRadius: 12,
-    marginTop: 12,
-    marginHorizontal: 16,
+    justifyContent: "space-between",
+    padding: tokens.spacing.lg,
+    borderRadius: tokens.radius.button,
+    marginTop: tokens.spacing.md,
+    marginHorizontal: tokens.spacing.lg,
+    borderWidth: 1,
+  },
+  proBannerLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    flex: 1,
+  },
+  proBannerIcon: {
+    marginRight: tokens.spacing.md,
+  },
+  proBannerContent: {
+    flex: 1,
+  },
+  proBannerTitle: {
+    fontSize: 16,
+    fontWeight: "600",
+    marginBottom: 2,
+  },
+  proBannerSubtitle: {
+    fontSize: 13,
+    fontWeight: "400",
   },
   proBannerTouchable: { flexDirection: "row", alignItems: "center", flex: 1 },
   proBannerText: {
     color: "#fff",
     fontSize: 16,
     fontWeight: "600",
-    marginLeft: 12,
+    marginLeft: tokens.spacing.lg,
     flex: 1,
   },
   categoryTabs: {
-    paddingTop: 12,
-    paddingBottom: 8,
-    marginTop: 16,
+    paddingTop: tokens.spacing.md,
+    paddingBottom: tokens.spacing.sm,
+    marginTop: tokens.spacing.lg,
     maxHeight: 60,
   },
-  categoryTabsContent: { paddingHorizontal: 16, gap: 8, alignItems: "center" },
-  soundsList: { flex: 1, padding: 10 },
+  categoryTabsContent: { 
+    paddingHorizontal: tokens.spacing.lg, 
+    gap: tokens.spacing.sm, 
+    alignItems: "center" 
+  },
+  soundsList: { flex: 1, padding: tokens.spacing.md },
 
   timerDisplay: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 4,
-    marginBottom: 8,
+    gap: tokens.spacing.sm,
+    marginBottom: tokens.spacing.md,
   },
   timerText: { fontSize: 13, fontWeight: "600" },
   playerRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: tokens.spacing.md,
     justifyContent: "space-between",
   },
   soundInfoContainer: {
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: tokens.spacing.md,
   },
   soundIconCircle: {
     width: 44,
@@ -2148,12 +2725,12 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   soundNameContainer: { flex: 1, minWidth: 0 },
-  soundNameText: { fontSize: 16, fontWeight: "700", marginBottom: 2 },
+  soundNameText: { fontSize: 16, fontWeight: "700", marginBottom: tokens.spacing.sm },
   additionalSoundsRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    marginTop: 4,
+    gap: tokens.spacing.sm,
+    marginTop: tokens.spacing.sm,
     flexWrap: "wrap",
   },
   playerControls: {
@@ -2161,45 +2738,59 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    padding: 12,
+    padding: tokens.spacing.md,
+    paddingTop: tokens.spacing.lg,
     paddingBottom: 80,
     borderTopWidth: 1,
-    elevation: 8,
+    borderTopLeftRadius: tokens.radius.tile,
+    borderTopRightRadius: tokens.radius.tile,
+    elevation: 12,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
     zIndex: 2,
+  },
+  dragHandle: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: "center",
+    marginBottom: tokens.spacing.md,
   },
   playerControlsTablet: {
     maxWidth: 600,
     alignSelf: "center",
-    left: 16,
-    right: 16,
-    borderRadius: 16,
+    left: tokens.spacing.lg,
+    right: tokens.spacing.lg,
+    borderRadius: tokens.radius.tile,
     borderWidth: 1,
     bottom: 85,
-    paddingBottom: 12,
+    paddingBottom: tokens.spacing.md,
   },
   additionalSoundBadge: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
+    gap: tokens.spacing.sm,
+    paddingHorizontal: tokens.spacing.sm,
+    paddingVertical: tokens.spacing.sm,
+    borderRadius: tokens.radius.small,
   },
   additionalSoundText: { fontSize: 11, color: "white", fontWeight: "600" },
   loadingText: { fontSize: 12, fontWeight: "500" },
   controlsRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: tokens.spacing.sm,
     flexShrink: 0,
   },
   snackbar: {
     position: "absolute",
     top: 120,
-    left: 20,
-    right: 20,
-    padding: 16,
-    borderRadius: 12,
+    left: tokens.spacing.lg,
+    right: tokens.spacing.lg,
+    padding: tokens.spacing.lg,
+    borderRadius: tokens.radius.button,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.25,
