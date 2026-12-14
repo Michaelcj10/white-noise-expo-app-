@@ -13,6 +13,7 @@ import {
   View,
 } from "react-native";
 import { PurchasesPackage } from "react-native-purchases";
+import { tokens, getContrastText } from "../theme/tokens";
 import { useRevenueCat } from "../contexts/revenuecat";
 import { useTheme } from "../contexts/themecontext";
 
@@ -37,6 +38,46 @@ export function PaywallModal({ visible, onClose }: PaywallModalProps) {
   // FIX: offerings from context is already the current PurchasesOffering object
   // so we can access availablePackages directly
   const availablePackages = offerings?.availablePackages || [];
+
+  // Trial detection helpers
+  const getTrialInfo = (pkg: PurchasesPackage) => {
+    // Check if package has intro pricing (free trial)
+    // introPrice can be a string or object depending on SDK version
+    const introPrice = pkg.product.introPrice;
+    if (!introPrice) return null;
+
+    // Handle both string and object types
+    const introPriceValue = typeof introPrice === "string" 
+      ? parseFloat(introPrice) 
+      : (introPrice as any).priceValue || (introPrice as any).price || 0;
+
+    const isFreeIntro = introPriceValue === 0;
+    if (!isFreeIntro) return null;
+
+    // Extract trial length from introductory period
+    // Try multiple paths for different SDK versions
+    const introPeriod = (pkg.product as any).introductoryPrice;
+    
+    let trialLengthText = "7 days"; // default
+    if (introPeriod) {
+      const periodUnit = introPeriod.periodUnit || "D";
+      const periodCount = introPeriod.periodNumberOfUnits || 7;
+      
+      if (periodUnit === "D") {
+        trialLengthText = `${periodCount} day${periodCount > 1 ? "s" : ""}`;
+      } else if (periodUnit === "W") {
+        trialLengthText = `${periodCount} week${periodCount > 1 ? "s" : ""}`;
+      } else if (periodUnit === "M") {
+        trialLengthText = `${periodCount} month${periodCount > 1 ? "s" : ""}`;
+      }
+    }
+
+    return {
+      hasFreeTrial: true,
+      periodUnit: trialLengthText,
+      postTrialPrice: pkg.product.priceString,
+    };
+  };
 
   // Track when paywall is viewed
   useEffect(() => {
@@ -219,6 +260,8 @@ export function PaywallModal({ visible, onClose }: PaywallModalProps) {
                     })
                     .map((pkg: PurchasesPackage) => {
                       const isYearly = pkg.identifier === "$rc_annual";
+                      const trialInfo = isYearly ? getTrialInfo(pkg) : null;
+                      
                       // Calculate savings for yearly
                       const monthlyPkg = availablePackages.find(
                         (p: PurchasesPackage) => p.identifier === "$rc_monthly",
@@ -231,43 +274,82 @@ export function PaywallModal({ visible, onClose }: PaywallModalProps) {
                       ).toFixed(0);
 
                       return (
-                        <TouchableOpacity
-                          key={pkg.identifier}
-                          style={[
-                            styles.priceButton,
-                            { backgroundColor: theme.primary },
-                            isYearly && styles.bestValueButton,
-                          ]}
-                          onPress={() => handlePurchase(pkg)}
-                          disabled={loading}
-                        >
+                        <View key={pkg.identifier}>
+                          <TouchableOpacity
+                            style={[
+                              styles.priceButton,
+                              { backgroundColor: theme.primary },
+                              isYearly && styles.bestValueButton,
+                            ]}
+                            onPress={() => handlePurchase(pkg)}
+                            disabled={loading}
+                          >
+                            {isYearly && (
+                              <View style={styles.savingsBadge}>
+                                <Text style={styles.savingsText}>
+                                  Save {monthlySavings}%
+                                </Text>
+                              </View>
+                            )}
+                            {loading ? (
+                              <ActivityIndicator color={getContrastText(theme.primary)} />
+                            ) : (
+                              <>
+                                <Text style={[styles.priceTitle, { color: getContrastText(theme.primary) }]}>
+                                  {isYearly ? "Yearly" : "Monthly"}
+                                </Text>
+                                <Text style={[styles.priceAmount, { color: getContrastText(theme.primary) }]}>
+                                  {trialInfo
+                                    ? `Free trial`
+                                    : pkg.product.priceString}
+                                </Text>
+                                <Text style={[styles.priceSubtext, { color: getContrastText(theme.primary) }]}>
+                                  {trialInfo
+                                    ? `Then ${pkg.product.priceString}/year`
+                                    : isYearly
+                                    ? "per year"
+                                    : `${(pkg.product.price / 12).toFixed(2)}$/month`}
+                                </Text>
+                              </>
+                            )}
+                          </TouchableOpacity>
+
+                          {/* Trial CTA Button */}
                           {isYearly && (
-                            <View style={styles.savingsBadge}>
-                              <Text style={styles.savingsText}>
-                                Save {monthlySavings}%
+                            <TouchableOpacity
+                              style={[
+                                styles.ctaButton,
+                                { backgroundColor: theme.primary },
+                              ]}
+                              onPress={() => handlePurchase(pkg)}
+                              disabled={loading}
+                            >
+                              <Text
+                                style={[
+                                  styles.ctaButtonText,
+                                  { color: getContrastText(theme.primary) },
+                                ]}
+                              >
+                                {trialInfo ? "Start free trial" : "Subscribe"}
+                              </Text>
+                            </TouchableOpacity>
+                          )}
+
+                          {/* Trial terms disclosure */}
+                          {isYearly && trialInfo && (
+                            <View style={[styles.trialTerms, { borderColor: theme.border }]}>
+                              <Text style={[styles.trialTermsText, { color: theme.textSecondary }]}>
+                                • {trialInfo.periodUnit} free trial
+                              </Text>
+                              <Text style={[styles.trialTermsText, { color: theme.textSecondary }]}>
+                                • Then {trialInfo.postTrialPrice}/year
+                              </Text>
+                              <Text style={[styles.trialTermsText, { color: theme.textSecondary }]}>
+                                • Cancel anytime before trial ends
                               </Text>
                             </View>
                           )}
-                          {loading ? (
-                            <ActivityIndicator color="white" />
-                          ) : (
-                            <>
-                              <Text style={styles.priceTitle}>
-                                {isYearly ? "Yearly" : "Monthly"}
-                              </Text>
-                              <Text style={styles.priceAmount}>
-                                {pkg.product.priceString}
-                              </Text>
-                              <Text style={styles.priceSubtext}>
-                                {isYearly
-                                  ? "per year"
-                                  : `${(pkg.product.price / 12).toFixed(
-                                      2,
-                                    )}$/month`}
-                              </Text>
-                            </>
-                          )}
-                        </TouchableOpacity>
+                        </View>
                       );
                     })}
                 </View>
@@ -372,10 +454,10 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
   },
   content: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    padding: 20,
-    paddingTop: 12,
+    borderTopLeftRadius: tokens.radius.button,
+    borderTopRightRadius: tokens.radius.button,
+    padding: tokens.spacing.lg,
+    paddingTop: tokens.spacing.sm,
     maxHeight: "90%",
     borderTopWidth: 1,
   },
@@ -386,11 +468,11 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     alignSelf: "flex-end",
-    marginBottom: 4,
+    marginBottom: tokens.spacing.sm,
   },
   header: {
     alignItems: "center",
-    marginBottom: 20,
+    marginBottom: tokens.spacing.lg,
   },
   badge: {
     width: 60,
@@ -399,24 +481,24 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(108, 124, 224, 0.1)",
     justifyContent: "center",
     alignItems: "center",
-    marginBottom: 12,
+    marginBottom: tokens.spacing.md,
   },
   title: {
-    fontSize: 24,
+    fontSize: tokens.typography.headingLarge.fontSize,
     fontWeight: "bold",
-    marginBottom: 6,
+    marginBottom: tokens.spacing.sm,
   },
   subtitle: {
     fontSize: 16,
     textAlign: "center",
   },
   features: {
-    marginBottom: 20,
+    marginBottom: tokens.spacing.lg,
   },
   featureRow: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 12,
+    marginBottom: tokens.spacing.md,
   },
   featureIcon: {
     width: 36,
@@ -425,22 +507,22 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(108, 124, 224, 0.1)",
     justifyContent: "center",
     alignItems: "center",
-    marginRight: 12,
+    marginRight: tokens.spacing.lg,
   },
   featureText: {
     fontSize: 15,
     flex: 1,
   },
   pricing: {
-    gap: 10,
-    marginBottom: 16,
+    gap: tokens.spacing.sm,
+    marginBottom: tokens.spacing.lg,
   },
   pricingContainer: {
-    marginBottom: 16,
+    marginBottom: tokens.spacing.lg,
   },
   priceButton: {
-    padding: 16,
-    borderRadius: 12,
+    padding: tokens.spacing.lg,
+    borderRadius: tokens.radius.button,
     alignItems: "center",
     position: "relative",
   },
@@ -453,9 +535,9 @@ const styles = StyleSheet.create({
     top: -10,
     right: 10,
     backgroundColor: "#7c6dd4",
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 12,
+    paddingHorizontal: tokens.spacing.md,
+    paddingVertical: tokens.spacing.sm,
+    borderRadius: tokens.radius.button,
   },
   savingsText: {
     color: "white",
@@ -463,37 +545,56 @@ const styles = StyleSheet.create({
     fontWeight: "800",
   },
   priceTitle: {
-    color: "white",
     fontSize: 18,
     fontWeight: "600",
-    marginBottom: 4,
+    marginBottom: tokens.spacing.sm,
   },
   priceAmount: {
-    color: "white",
     fontSize: 28,
     fontWeight: "bold",
   },
   priceSubtext: {
-    color: "rgba(255, 255, 255, 0.8)",
     fontSize: 13,
-    marginTop: 4,
+    marginTop: tokens.spacing.sm,
   },
-  // Lifetime section styles
+  ctaButton: {
+    width: "100%",
+    paddingVertical: tokens.spacing.md,
+    borderRadius: tokens.radius.button,
+    alignItems: "center",
+    marginTop: tokens.spacing.md,
+  },
+  ctaButtonText: {
+    fontSize: 16,
+    fontWeight: "700",
+    letterSpacing: 0.5,
+  },
+  trialTerms: {
+    marginTop: tokens.spacing.md,
+    paddingHorizontal: tokens.spacing.md,
+    paddingVertical: tokens.spacing.sm,
+    borderLeftWidth: 2,
+  },
+  trialTermsText: {
+    fontSize: 12,
+    lineHeight: 18,
+    marginBottom: tokens.spacing.sm,
+  },
   lifetimeSection: {
     alignItems: "center",
-    gap: 8,
+    gap: tokens.spacing.md,
   },
   lifetimeLabel: {
     fontSize: 13,
     fontWeight: "500",
     textAlign: "center",
-    marginBottom: 4,
+    marginBottom: tokens.spacing.sm,
   },
   lifetimeButton: {
     width: "100%",
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 12,
+    paddingVertical: tokens.spacing.md,
+    paddingHorizontal: tokens.spacing.lg,
+    borderRadius: tokens.radius.button,
     borderWidth: 2,
     alignItems: "center",
     backgroundColor: "transparent",
@@ -501,22 +602,22 @@ const styles = StyleSheet.create({
   lifetimeTitle: {
     fontSize: 16,
     fontWeight: "600",
-    marginBottom: 2,
+    marginBottom: tokens.spacing.sm,
   },
   lifetimePrice: {
     fontSize: 14,
     fontWeight: "500",
   },
   loadingContainer: {
-    padding: 40,
+    padding: tokens.spacing.xxl,
     alignItems: "center",
   },
   loadingText: {
-    marginTop: 12,
+    marginTop: tokens.spacing.md,
     fontSize: 14,
   },
   restoreButton: {
-    padding: 16,
+    padding: tokens.spacing.lg,
     alignItems: "center",
   },
   restoreText: {
@@ -526,7 +627,7 @@ const styles = StyleSheet.create({
   terms: {
     fontSize: 12,
     textAlign: "center",
-    marginTop: 8,
-    marginBottom: 4,
+    marginTop: tokens.spacing.md,
+    marginBottom: tokens.spacing.sm,
   },
 });

@@ -1,4 +1,13 @@
-import React, { createContext, useContext, useState } from "react";
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+
+type StopCallback = () => Promise<void>;
 
 interface QuickPlayContextType {
   isQuickPlaying: boolean;
@@ -7,12 +16,15 @@ interface QuickPlayContextType {
   setFavoriteSoundId: (id: string | null) => void;
   isMainPlaying: boolean;
   setIsMainPlaying: (playing: boolean) => void;
-  stopMainSounds: (() => Promise<void>) | null;
-  setStopMainSounds: (callback: (() => Promise<void>) | null) => void;
+  // Stable functions that invoke whichever callback is currently registered
+  stopMainSounds: StopCallback;
+  setStopMainSounds: (callback: StopCallback | null) => void;
+  stopQuickSounds: StopCallback;
+  setStopQuickSounds: (callback: StopCallback | null) => void;
 }
 
 const QuickPlayContext = createContext<QuickPlayContextType | undefined>(
-  undefined
+  undefined,
 );
 
 export const useQuickPlay = () => {
@@ -29,23 +41,51 @@ export const QuickPlayProvider: React.FC<{ children: React.ReactNode }> = ({
   const [isQuickPlaying, setIsQuickPlaying] = useState(false);
   const [favoriteSoundId, setFavoriteSoundId] = useState<string | null>(null);
   const [isMainPlaying, setIsMainPlaying] = useState(false);
-  const [stopMainSounds, setStopMainSounds] = useState<
-    (() => Promise<void>) | null
-  >(null);
+
+  // Callbacks live in refs: storing a function in useState would make React
+  // treat it as an updater and invoke it instead of storing it.
+  const stopMainRef = useRef<StopCallback | null>(null);
+  const stopQuickRef = useRef<StopCallback | null>(null);
+
+  const setStopMainSounds = useCallback((cb: StopCallback | null) => {
+    stopMainRef.current = cb;
+  }, []);
+  const stopMainSounds = useCallback(async () => {
+    await stopMainRef.current?.();
+  }, []);
+  const setStopQuickSounds = useCallback((cb: StopCallback | null) => {
+    stopQuickRef.current = cb;
+  }, []);
+  const stopQuickSounds = useCallback(async () => {
+    await stopQuickRef.current?.();
+  }, []);
+
+  const value = useMemo(
+    () => ({
+      isQuickPlaying,
+      setIsQuickPlaying,
+      favoriteSoundId,
+      setFavoriteSoundId,
+      isMainPlaying,
+      setIsMainPlaying,
+      stopMainSounds,
+      setStopMainSounds,
+      stopQuickSounds,
+      setStopQuickSounds,
+    }),
+    [
+      isQuickPlaying,
+      favoriteSoundId,
+      isMainPlaying,
+      stopMainSounds,
+      setStopMainSounds,
+      stopQuickSounds,
+      setStopQuickSounds,
+    ],
+  );
 
   return (
-    <QuickPlayContext.Provider
-      value={{
-        isQuickPlaying,
-        setIsQuickPlaying,
-        favoriteSoundId,
-        setFavoriteSoundId,
-        isMainPlaying,
-        setIsMainPlaying,
-        stopMainSounds,
-        setStopMainSounds,
-      }}
-    >
+    <QuickPlayContext.Provider value={value}>
       {children}
     </QuickPlayContext.Provider>
   );

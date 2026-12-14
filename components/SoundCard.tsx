@@ -10,6 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { tokens } from "../theme/tokens";
 
 /* ---------- Types ---------- */
 export interface SoundItem {
@@ -72,6 +73,8 @@ export const SoundCard = React.memo(
     const cardScale = useRef(new Animated.Value(1)).current;
     const heartScale = useRef(new Animated.Value(1)).current;
     const iconPulse = useRef(new Animated.Value(1)).current;
+    const splashScale = useRef(new Animated.Value(0)).current;
+    const splashOpacity = useRef(new Animated.Value(0)).current;
 
     // Pulse animation for active sounds
     useEffect(() => {
@@ -128,6 +131,24 @@ export const SoundCard = React.memo(
         e.stopPropagation();
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
+        // Splash wave animation
+        splashScale.setValue(0);
+        splashOpacity.setValue(1);
+        Animated.parallel([
+          Animated.timing(splashScale, {
+            toValue: 1,
+            duration: 600,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: true,
+          }),
+          Animated.timing(splashOpacity, {
+            toValue: 0,
+            duration: 600,
+            useNativeDriver: true,
+          }),
+        ]).start();
+
+        // Heart scale animation
         Animated.sequence([
           Animated.timing(heartScale, {
             toValue: 1.4,
@@ -151,7 +172,7 @@ export const SoundCard = React.memo(
 
         onFavorite(soundItem.id);
       },
-      [soundItem.id, heartScale, onFavorite],
+      [soundItem.id, heartScale, splashScale, splashOpacity, onFavorite],
     );
 
     // Derived values
@@ -204,7 +225,7 @@ export const SoundCard = React.memo(
               <Ionicons
                 name={soundItem.icon as any}
                 size={24}
-                color={themeMode === "light" ? "#2c2622" : "white"}
+                color="white"
               />
             )}
           </Animated.View>
@@ -243,6 +264,18 @@ export const SoundCard = React.memo(
                 onPress={handleHeartPress}
                 style={styles.favoriteButton}
               >
+                {/* Splash wave effect */}
+                <Animated.View
+                  style={[
+                    styles.splashWave,
+                    {
+                      transform: [{ scale: splashScale }],
+                      opacity: splashOpacity,
+                      borderColor: theme.primary,
+                    },
+                  ]}
+                />
+                {/* Heart icon */}
                 <Animated.View style={{ transform: [{ scale: heartScale }] }}>
                   <Ionicons
                     name={isFavorite ? "heart" : "heart-outline"}
@@ -270,7 +303,7 @@ export const SoundCard = React.memo(
               <Ionicons
                 name="lock-closed"
                 size={16}
-                color={themeMode === "light" ? "#7d89e8" : "#9fa6ef"}
+                color={theme.textSecondary}
               />
             </View>
           )}
@@ -299,15 +332,14 @@ export const SoundCard = React.memo(
 
 SoundCard.displayName = "SoundCard";
 
-/* ---------- Styles ---------- */
 const styles = StyleSheet.create({
   soundCard: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 20,
-    paddingHorizontal: 16,
-    marginBottom: 12,
-    borderRadius: 16,
+    paddingVertical: tokens.spacing.lg,
+    paddingHorizontal: tokens.spacing.lg,
+    marginBottom: tokens.spacing.md,
+    borderRadius: tokens.radius.tile,
     borderWidth: 1,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.1,
@@ -320,7 +352,7 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     justifyContent: "center",
     alignItems: "center",
-    marginRight: 16,
+    marginRight: tokens.spacing.lg,
   },
   loadingContainer: {
     position: "relative",
@@ -344,12 +376,12 @@ const styles = StyleSheet.create({
   nameRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: tokens.spacing.sm,
   },
   soundName: {
     fontSize: 18,
     fontWeight: "600",
-    marginBottom: 4,
+    marginBottom: tokens.spacing.sm,
   },
   soundDescription: {
     fontSize: 14,
@@ -357,13 +389,13 @@ const styles = StyleSheet.create({
   actionsContainer: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: tokens.spacing.sm,
   },
   proBadge: {
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 6,
-    marginRight: 8,
+    borderRadius: tokens.radius.small,
+    marginRight: tokens.spacing.md,
   },
   proBadgeText: {
     color: "white",
@@ -372,13 +404,23 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   favoriteButton: {
-    padding: 8,
+    padding: tokens.spacing.sm,
+    position: "relative",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  splashWave: {
+    position: "absolute",
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 2,
   },
   lockIndicator: {
     position: "absolute",
-    top: 8,
-    right: 8,
-    padding: 6,
-    borderRadius: 8,
+    top: tokens.spacing.sm,
+    right: tokens.spacing.sm,
+    padding: tokens.spacing.sm,
+    borderRadius: tokens.radius.small,
   },
 });

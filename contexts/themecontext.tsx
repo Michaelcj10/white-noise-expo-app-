@@ -2,103 +2,59 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { StatusBar } from "expo-status-bar";
 import React, { createContext, useContext, useEffect, useState } from "react";
+import { tokens, getColors } from "../theme/tokens";
 
-// White Noise App Color Palette
-export const themes = {
-  dark: {
-    // Core backgrounds - deep navy sleep theme
-    background: "#0A0E1A",
-    surface: "#161B2E",
-    card: "#161B2E",
+// Map tokens to the existing theme shape for backward compatibility
+const createThemeFromTokens = (colorScheme: "dark" | "light") => {
+  const tokenColors = getColors(colorScheme);
+  const categoryColors = tokens.categoryColors;
 
-    // Borders and dividers - subtle navy contrast
-    border: "#1e2637",
-    tabBarBorder: "#1e2637",
+  return {
+    // Core backgrounds
+    background: tokenColors.background,
+    surface: tokenColors.surface,
+    card: tokenColors.surfaceRaised,
+
+    // Borders and dividers
+    border: tokenColors.border,
+    tabBarBorder: tokenColors.border,
 
     // Typography hierarchy
-    text: "#ffffff",
-    textSecondary: "#a8b0c8",
-    textMuted: "#7a84a0",
-    sectionHeader: "#ffffff",
+    text: tokenColors.textPrimary,
+    textSecondary: tokenColors.textSecondary,
+    textMuted: tokenColors.textSecondary,
+    sectionHeader: tokenColors.textPrimary,
 
     // Interface
-    tabBar: "#0A0E1A",
+    tabBar: tokenColors.background,
 
-    // Accent colors - soft indigo theme
-    primary: "#6C7CE0",
-    secondary: "#7c6dd4",
-    accent: "#6C7CE0",
+    // Accent colors
+    primary: tokenColors.accent,
+    secondary: tokenColors.accentPressed,
+    accent: tokenColors.accent,
 
-    // Status colors - cool-toned
+    // Status colors - keep these for compatibility
     success: "#6eb3d4",
     warning: "#d4a46c",
     error: "#d46c6c",
 
-    // Sound category colors - cool, muted
-    rain: "#5b8dd4",
-    ocean: "#4fa3a8",
-    forest: "#5a8a9a",
-    fire: "#c48a6c",
-    night: "#8b7fa3",
-    urban: "#7a7a8a",
+    // Category colors from tokens
+    rain: categoryColors.nature,
+    ocean: categoryColors.nature,
+    forest: categoryColors.nature,
+    fire: categoryColors.urban,
+    night: categoryColors.sleep,
+    urban: categoryColors.urban,
 
     // Controls
-    switchTrackOff: "#1e2637",
-    switchThumbOff: "#6C7CE0",
-  },
+    switchTrackOff: tokenColors.border,
+    switchThumbOff: tokenColors.accent,
+  };
+};
 
-  light: {
-    // Core backgrounds - light sleep theme
-    background: "#f0f3fa",
-    surface: "#ffffff",
-    card: "#ffffff",
-
-    // Borders - subtle cool tone
-    border: "#e0e5f0",
-    tabBarBorder: "#e0e5f0",
-
-    // Typography - cool tones
-    text: "#1a1f35",
-    textSecondary: "#5a6478",
-    textMuted: "#7a8298",
-    sectionHeader: "#1a1f35",
-
-    // Interface
-    tabBar: "#ffffff",
-    tabBarInactive: "#a0a8c0",
-    tabBarActive: "#6C7CE0",
-
-    // Accent - soft indigo
-    primary: "#6C7CE0",
-    primaryMuted: "#8a9ae8",
-    secondary: "#7c6dd4",
-    accent: "#6C7CE0",
-
-    // Status - cool-toned
-    success: "#6eb3d4",
-    warning: "#d4a46c",
-    error: "#d46c6c",
-
-    // Sound categories - cool pastels
-    rain: "#8e9baa",
-    ocean: "#89a3a7",
-    forest: "#8a9aa0",
-    fire: "#b8a089",
-    night: "#9b93a8",
-    urban: "#94908b",
-
-    // Controls
-    switchTrackOff: "#e5e9f5",
-    switchTrackOn: "#6C7CE0",
-    switchThumbOff: "#ffffff",
-    switchThumbOn: "#ffffff",
-
-    // Cards - subtle depth
-    cardShadow: "rgba(26, 31, 53, 0.06)",
-
-    // Pro banner
-    proBannerBg: "#7c6dd4",
-  },
+export const themes = {
+  dark: createThemeFromTokens("dark"),
+  light: createThemeFromTokens("light"),
 };
 
 export type Theme = typeof themes.dark;

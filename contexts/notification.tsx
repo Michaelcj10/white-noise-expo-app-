@@ -9,6 +9,7 @@ import {
   View,
 } from "react-native";
 import { useTheme } from "./themecontext";
+import { getContrastText } from "@/theme/tokens";
 
 interface Notification {
   id: number;
@@ -177,7 +178,7 @@ function NotificationModal({
               style={[styles.button, { backgroundColor: theme.primary }]}
               onPress={onDismiss}
             >
-              <Text style={styles.buttonText}>Got it</Text>
+              <Text style={[styles.buttonText, { color: getContrastText(theme.primary) }]}>Got it</Text>
             </TouchableOpacity>
           </View>
         </Animated.View>

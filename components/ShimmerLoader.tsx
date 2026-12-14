@@ -1,4 +1,5 @@
 import { useTheme } from "@/contexts/themecontext";
+import { tokens } from "@/theme/tokens";
 import React, { useEffect, useRef } from "react";
 import { Animated, StyleSheet, View } from "react-native";
 
@@ -12,7 +13,7 @@ interface ShimmerLoaderProps {
 export const ShimmerLoader: React.FC<ShimmerLoaderProps> = ({
   width = "100%",
   height = 20,
-  borderRadius = 8,
+  borderRadius = tokens.radius.small,
   style,
 }) => {
   const { theme } = useTheme();
@@ -81,17 +82,17 @@ export const SoundCardSkeleton: React.FC = () => {
       style={{
         flexDirection: "row",
         alignItems: "center",
-        padding: 16,
-        marginBottom: 12,
-        borderRadius: 16,
+        padding: tokens.spacing.lg,
+        marginBottom: tokens.spacing.md,
+        borderRadius: tokens.radius.tile,
         backgroundColor: theme.card,
       }}
     >
-      <ShimmerLoader width={50} height={50} borderRadius={12} />
-      <View style={{ flex: 1, marginLeft: 12 }}>
-        <ShimmerLoader width="60%" height={16} borderRadius={4} />
-        <View style={{ height: 8 }} />
-        <ShimmerLoader width="40%" height={12} borderRadius={4} />
+      <ShimmerLoader width={50} height={50} borderRadius={tokens.radius.button} />
+      <View style={{ flex: 1, marginLeft: tokens.spacing.lg }}>
+        <ShimmerLoader width="60%" height={16} borderRadius={tokens.radius.small} />
+        <View style={{ height: tokens.spacing.md }} />
+        <ShimmerLoader width="40%" height={12} borderRadius={tokens.radius.small} />
       </View>
       <ShimmerLoader width={40} height={40} borderRadius={20} />
     </View>
