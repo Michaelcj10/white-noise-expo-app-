@@ -2261,13 +2261,10 @@ export default function SoundsScreen() {
           activeOpacity={0.85}
           style={[
             styles.proBanner,
-            themeMode === "light" ? {
-              backgroundColor: "#F5F0E5",
-              borderColor: "#F2B84B",
-              borderWidth: 2,
-            } : {
-              backgroundColor: theme.accent,
-              borderColor: theme.accentPressed,
+            {
+              backgroundColor: themeMode === "light" ? "#F5F0E5" : theme.accent,
+              borderColor: themeMode === "light" ? "#F2B84B" : theme.accentPressed,
+              borderWidth: themeMode === "light" ? 2 : 1,
             },
           ]}
         >
