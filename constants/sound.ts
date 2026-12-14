@@ -69,6 +69,7 @@ export const SOUND_ICON_COLORS = {
   Mountain: "transparent",
   Thunderstorm: "transparent",
   "Heavy Rain": "transparent",
+  "Wood Workshop": "transparent",
 } as const;
 
 // Helper function to get actual color from theme
@@ -165,7 +166,7 @@ export const WHITE_NOISE_SOUNDS = [
     isLocal: false,
   },
 
-  // PREMIUM SOUNDS (50 total)
+  // PREMIUM SOUNDS (51 total)
   {
     id: 6,
     name: "Brown Noise",
@@ -714,6 +715,17 @@ export const WHITE_NOISE_SOUNDS = [
     source: "https://drowse.space/sounds/violin-calm.mp3",
     premium: true,
     category: SOUND_CATEGORIES.SLEEP,
+    isLocal: false,
+  },
+  {
+    id: 56,
+    name: "Wood Workshop",
+    description: "Peaceful woodworking sounds for focus",
+    icon: "hammer-outline",
+    color: CATEGORY_COLORS[SOUND_CATEGORIES.AMBIENT],
+    source: "https://drowse.space/sounds/wood-workshop.mp3",
+    premium: true,
+    category: SOUND_CATEGORIES.AMBIENT,
     isLocal: false,
   },
 ];
