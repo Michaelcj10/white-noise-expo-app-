@@ -757,9 +757,9 @@ export default function SettingsScreen() {
               flexDirection: "row",
               alignItems: "center",
               justifyContent: "space-between",
-              backgroundColor: themeMode === "light" ? tokens.categoryColors.nature : theme.primary,
-              borderColor: themeMode === "light" ? tokens.categoryColors.nature : theme.secondary,
-              borderWidth: 1,
+              backgroundColor: themeMode === "light" ? "#F5F0E5" : theme.primary,
+              borderColor: themeMode === "light" ? "#F2B84B" : theme.secondary,
+              borderWidth: themeMode === "light" ? 2 : 1,
               padding: tokens.spacing.lg,
               borderRadius: tokens.radius.button,
               marginTop: tokens.spacing.lg,
@@ -770,13 +770,13 @@ export default function SettingsScreen() {
               <Ionicons 
                 name="star" 
                 size={24} 
-                color={getContrastText(themeMode === "light" ? tokens.categoryColors.nature : theme.primary)}
+                color={themeMode === "light" ? "#F2B84B" : getContrastText(theme.primary)}
                 style={{ marginRight: tokens.spacing.md }}
               />
               <View style={{ flex: 1 }}>
                 <Text
                   style={{
-                    color: getContrastText(themeMode === "light" ? tokens.categoryColors.nature : theme.primary),
+                    color: themeMode === "light" ? "#1C1A12" : getContrastText(theme.primary),
                     fontSize: 16,
                     fontWeight: "700",
                     marginBottom: 2,
@@ -786,7 +786,7 @@ export default function SettingsScreen() {
                 </Text>
                 <Text
                   style={{
-                    color: getContrastText(themeMode === "light" ? tokens.categoryColors.nature : theme.primary) + "80",
+                    color: (themeMode === "light" ? "#6B6554" : getContrastText(theme.primary)) + "80",
                     fontSize: 13,
                     fontWeight: "400",
                   }}
@@ -798,7 +798,7 @@ export default function SettingsScreen() {
             <Ionicons 
               name="chevron-forward" 
               size={20} 
-              color={getContrastText(themeMode === "light" ? tokens.categoryColors.nature : theme.primary)}
+              color={themeMode === "light" ? "#F2B84B" : getContrastText(theme.primary)}
             />
           </TouchableOpacity>
         )}

@@ -281,7 +281,7 @@ export default function TabLayout() {
             width: 64,
             height: 64,
             borderRadius: 32,
-            backgroundColor: isQuickPlaying ? "#3b82f6" : theme.primary,
+            backgroundColor: isQuickPlaying ? "#3b82f6" : (themeMode === "light" ? "#F2B84B" : theme.primary),
             justifyContent: "center",
             alignItems: "center",
             shadowColor: "#000",
@@ -299,7 +299,7 @@ export default function TabLayout() {
                     "heart") as keyof typeof Ionicons.glyphMap)
             }
             size={28}
-            color="white"
+            color={isQuickPlaying ? "white" : (themeMode === "light" ? "#1C1A12" : "white")}
           />
           {isQuickPlaying && (
             <View
@@ -337,7 +337,7 @@ export default function TabLayout() {
     <>
       <Tabs
         screenOptions={{
-          tabBarActiveTintColor: theme.primary,
+          tabBarActiveTintColor: themeMode === "light" ? "#F2B84B" : theme.primary,
           tabBarInactiveTintColor: theme.textSecondary,
           headerShown: false,
           tabBarStyle: {

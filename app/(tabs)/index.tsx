@@ -2260,7 +2260,7 @@ export default function SoundsScreen() {
           style={[
             styles.proBanner,
             themeMode === "light" ? {
-              backgroundColor: tokens.colors.light.background,
+              backgroundColor: "#F5F0E5",
               borderColor: "#F2B84B",
               borderWidth: 2,
             } : {
