@@ -1798,10 +1798,14 @@ export default function SettingsScreen() {
                   gap: 8,
                 }}
               >
-                <Ionicons name="close" size={20} color="white" />
+                <Ionicons
+                  name="close"
+                  size={20}
+                  color={getContrastText(theme.primary)}
+                />
                 <Text
                   style={{
-                    color: "white",
+                    color: getContrastText(theme.primary),
                     fontSize: 16,
                     fontWeight: "600",
                   }}
