@@ -2260,8 +2260,9 @@ export default function SoundsScreen() {
           style={[
             styles.proBanner,
             themeMode === "light" ? {
-              backgroundColor: tokens.categoryColors.nature,
-              borderColor: tokens.categoryColors.nature,
+              backgroundColor: tokens.colors.light.background,
+              borderColor: "#F2B84B",
+              borderWidth: 2,
             } : {
               backgroundColor: theme.accent,
               borderColor: theme.accentPressed,
@@ -2272,14 +2273,14 @@ export default function SoundsScreen() {
             <Ionicons 
               name="star" 
               size={24} 
-              color={themeMode === "light" ? "#000000" : getContrastText(theme.accent)}
+              color={themeMode === "light" ? "#F2B84B" : getContrastText(theme.accent)}
               style={styles.proBannerIcon}
             />
             <View style={styles.proBannerContent}>
               <Text 
                 style={[
                   styles.proBannerTitle,
-                  { color: themeMode === "light" ? "#000000" : getContrastText(theme.accent) },
+                  { color: themeMode === "light" ? "#1C1A12" : getContrastText(theme.accent) },
                 ]}
               >
                 Go Pro
@@ -2287,7 +2288,7 @@ export default function SoundsScreen() {
               <Text 
                 style={[
                   styles.proBannerSubtitle,
-                  { color: (themeMode === "light" ? "#000000" : getContrastText(theme.accent)) + "80" },
+                  { color: (themeMode === "light" ? "#6B6554" : getContrastText(theme.accent)) + "80" },
                 ]}
               >
                 All sounds, unlimited mixing
@@ -2297,7 +2298,7 @@ export default function SoundsScreen() {
           <Ionicons 
             name="chevron-forward" 
             size={20} 
-            color={themeMode === "light" ? "#000000" : getContrastText(theme.accent)}
+            color={themeMode === "light" ? "#F2B84B" : getContrastText(theme.accent)}
           />
         </TouchableOpacity>
       )}
@@ -2441,8 +2442,8 @@ export default function SoundsScreen() {
 
           {timerMinutes !== null && (
             <View style={styles.timerDisplay}>
-              <Ionicons name="timer-outline" size={14} color={theme.primary} />
-              <Text style={[styles.timerText, { color: theme.primary }]}>
+              <Ionicons name="timer-outline" size={14} color={themeMode === "light" ? "#F2B84B" : theme.primary} />
+              <Text style={[styles.timerText, { color: themeMode === "light" ? "#F2B84B" : theme.primary }]}>
                 {formatTime(timerSeconds)}
               </Text>
             </View>
