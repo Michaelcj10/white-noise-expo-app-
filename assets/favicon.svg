@@ -1,31 +1,17 @@
 <svg width="512" height="512" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#11152B"/>
-      <stop offset="1" stop-color="#0A0D1C"/>
+      <stop offset="0" stop-color="#0A0903"/>
+      <stop offset="1" stop-color="#15130C"/>
     </linearGradient>
-    <linearGradient id="wave" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#8E8CFF"/>
-      <stop offset="1" stop-color="#6C6CE5"/>
-    </linearGradient>
-    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
-      <stop offset="0" stop-color="#7C7CF5" stop-opacity="0.55"/>
-      <stop offset="0.55" stop-color="#7C7CF5" stop-opacity="0.12"/>
-      <stop offset="1" stop-color="#7C7CF5" stop-opacity="0"/>
-    </radialGradient>
   </defs>
 
-  <!-- rounded-square app tile -->
+  <!-- rounded-square app tile background -->
   <rect x="0" y="0" width="512" height="512" rx="116" fill="url(#bg)"/>
 
-  <!-- soft central glow -->
-  <circle cx="256" cy="256" r="190" fill="url(#glow)"/>
-
-  <!-- concentric ripple / broadcast arcs -->
-  <g fill="none" stroke="url(#wave)" stroke-linecap="round">
-    <circle cx="256" cy="256" r="44" stroke="none" fill="url(#wave)"/>
-    <circle cx="256" cy="256" r="92"  stroke-width="20" opacity="0.92"/>
-    <circle cx="256" cy="256" r="140" stroke-width="18" opacity="0.62"/>
-    <circle cx="256" cy="256" r="188" stroke-width="16" opacity="0.34"/>
+  <!-- Crescent moon icon in accent golden color -->
+  <g transform="translate(256, 256)">
+    <!-- Crescent shape -->
+    <path d="M -60 -60 Q -90 -30 -90 0 Q -90 45 -60 60 Q -15 75 45 60 Q 45 45 45 0 Q 45 -45 45 -60 Q 15 -75 -60 -60 Z" fill="#F2B84B"/>
   </g>
 </svg>
