@@ -757,8 +757,8 @@ export default function SettingsScreen() {
               flexDirection: "row",
               alignItems: "center",
               justifyContent: "space-between",
-              backgroundColor: theme.primary,
-              borderColor: theme.secondary,
+              backgroundColor: themeMode === "light" ? tokens.categoryColors.nature : theme.primary,
+              borderColor: themeMode === "light" ? tokens.categoryColors.nature : theme.secondary,
               borderWidth: 1,
               padding: tokens.spacing.lg,
               borderRadius: tokens.radius.button,
@@ -770,13 +770,13 @@ export default function SettingsScreen() {
               <Ionicons 
                 name="star" 
                 size={24} 
-                color={getContrastText(theme.primary)}
+                color={getContrastText(themeMode === "light" ? tokens.categoryColors.nature : theme.primary)}
                 style={{ marginRight: tokens.spacing.md }}
               />
               <View style={{ flex: 1 }}>
                 <Text
                   style={{
-                    color: getContrastText(theme.primary),
+                    color: getContrastText(themeMode === "light" ? tokens.categoryColors.nature : theme.primary),
                     fontSize: 16,
                     fontWeight: "700",
                     marginBottom: 2,
@@ -786,7 +786,7 @@ export default function SettingsScreen() {
                 </Text>
                 <Text
                   style={{
-                    color: getContrastText(theme.primary) + "80",
+                    color: getContrastText(themeMode === "light" ? tokens.categoryColors.nature : theme.primary) + "80",
                     fontSize: 13,
                     fontWeight: "400",
                   }}
@@ -798,7 +798,7 @@ export default function SettingsScreen() {
             <Ionicons 
               name="chevron-forward" 
               size={20} 
-              color={getContrastText(theme.primary)}
+              color={getContrastText(themeMode === "light" ? tokens.categoryColors.nature : theme.primary)}
             />
           </TouchableOpacity>
         )}
