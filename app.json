@@ -11,7 +11,7 @@
       "resizeMode": "contain"
     },
     "scheme": "drowse",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "dark",
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
