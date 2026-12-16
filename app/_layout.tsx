@@ -2,7 +2,6 @@ import { CustomSplash } from "@/components/CustomSplash";
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
-import { StatusBar } from "expo-status-bar";
 import React, {
   useCallback,
   useEffect,
@@ -461,8 +460,6 @@ function RootLayoutContent() {
                       />
                       <Stack.Screen name="+not-found" />
                     </Stack>
-                    <StatusBar style="auto" />
-
                     {/* Onboarding Modal - inside providers */}
                     <OnboardingModal />
                   </ScrollProvider>
