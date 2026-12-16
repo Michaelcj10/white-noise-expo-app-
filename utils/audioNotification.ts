@@ -161,7 +161,7 @@ export const showPlayingNotification = async (
     // Show new persistent notification with controls
     currentNotificationId = await Notifications.scheduleNotificationAsync({
       content: {
-        title: isPaused ? "Drowse - Paused" : "Drowse - Now Playing",
+        title: isPaused ? "Nitefold - Paused" : "Nitefold - Now Playing",
         body: `${soundName}`,
         sound: undefined,
         priority: Notifications.AndroidNotificationPriority.LOW,

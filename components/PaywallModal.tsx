@@ -201,7 +201,7 @@ export function PaywallModal({ visible, onClose }: PaywallModalProps) {
                 <Ionicons name="star" size={24} color="#6C7CE0" />
               </View>
               <Text style={[styles.title, { color: theme.text }]}>
-                Upgrade to Drowse Pro
+                Upgrade to Nitefold Pro
               </Text>
               <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
                 Save unlimited sounds offline • Advanced mixing • No ads

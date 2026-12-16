@@ -342,7 +342,7 @@ export default function SettingsScreen() {
       try {
         const url =
           Platform.OS === "ios"
-            ? "itms-apps://apps.apple.com/app/drowse/XXXXXXX?action=write-review"
+            ? "itms-apps://apps.apple.com/app/nitefold/XXXXXXX?action=write-review"
             : "https://play.google.com/store/apps/details?id=com.drowse.whitenoiseapp";
         await Linking.openURL(url);
         Analytics.track("Rate App", { action: "opened_store_fallback" });
@@ -844,7 +844,7 @@ export default function SettingsScreen() {
                   marginLeft: tokens.spacing.md,
                 }}
               >
-                Drowse Pro
+                Nitefold Pro
               </Text>
             </View>
             <Text
@@ -1232,7 +1232,7 @@ export default function SettingsScreen() {
                 style={styles.aboutIcon}
               />
               <Text style={[styles.aboutTitle, { color: theme.text }]}>
-                Drowse
+                Nitefold
               </Text>
               <Text
                 style={[styles.aboutVersion, { color: theme.textSecondary }]}
@@ -1250,7 +1250,7 @@ export default function SettingsScreen() {
               </Text>
 
               <Text style={[styles.aboutDescription, { color: theme.text }]}>
-                Drowse was created with one simple goal: to help you fall asleep
+                Nitefold was created with one simple goal: to help you fall asleep
                 faster and sleep more deeply. We know how frustrating it can be
                 to lie awake at night, your mind racing, struggling to switch
                 off. Thats where we come in.
@@ -1266,7 +1266,7 @@ export default function SettingsScreen() {
               </Text>
 
               <Text style={[styles.aboutDescription, { color: theme.text }]}>
-                Drowse offers a carefully curated collection of ambient sounds
+                Nitefold offers a carefully curated collection of ambient sounds
                 designed to mask distracting noises, calm your mind, and create
                 the perfect environment for restful sleep. From gentle rain and
                 ocean waves to white noise and peaceful forest soundscapes,
@@ -1279,7 +1279,7 @@ export default function SettingsScreen() {
                   { color: theme.text, fontWeight: "700", marginTop: 12 },
                 ]}
               >
-                Why Drowse?
+                Why Nitefold?
               </Text>
 
               <Text style={[styles.aboutDescription, { color: theme.text }]}>
@@ -1303,7 +1303,7 @@ export default function SettingsScreen() {
 
               <Text style={[styles.aboutDescription, { color: theme.text }]}>
                 We believe good sleep shouldnt be complicated or expensive.
-                Drowse is built to do one thing exceptionally well: help you
+                Nitefold is built to do one thing exceptionally well: help you
                 sleep. No gimmicks, no clutter—just soothing sounds when you
                 need them.
               </Text>

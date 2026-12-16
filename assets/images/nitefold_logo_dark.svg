@@ -5,6 +5,6 @@
     <path d="M -20 -20 Q -30 -10 -30 0 Q -30 15 -20 20 Q -5 25 10 20 Q 15 15 15 0 Q 15 -15 10 -20 Q 0 -25 -20 -20 Z" fill="#F2B84B"/>
   </g>
   
-  <!-- "Drowse" text in light color -->
-  <text x="100" y="75" font-family="Fraunces, Georgia, serif" font-size="56" font-weight="700" fill="#F4EFE3" letter-spacing="0.5">Drowse</text>
+  <!-- "Nitefold" text in light color -->
+  <text x="100" y="75" font-family="Fraunces, Georgia, serif" font-size="56" font-weight="700" fill="#F4EFE3" letter-spacing="0.5">Nitefold</text>
 </svg>
