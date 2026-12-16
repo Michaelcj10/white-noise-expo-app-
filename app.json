@@ -25,7 +25,7 @@
     },
     "android": {
       "package": "com.drowse.whitenoiseapp",
-      "versionCode": 34,
+      "versionCode": 35,
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-foreground.png",
         "backgroundColor": "#0A0903"

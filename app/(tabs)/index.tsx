@@ -33,6 +33,7 @@ import {
   Easing,
   InteractionManager,
   Modal,
+  PanResponder,
   Platform,
   ScrollView,
   StatusBar,
@@ -42,12 +43,11 @@ import {
   TouchableOpacity,
   useWindowDimensions,
   View,
-  PanResponder,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { tokens, getContrastText } from "../../theme/tokens";
 import { useBackgroundPlay } from "../../contexts/backgroundplay";
 import { themes, useTheme } from "../../contexts/themecontext";
+import { getContrastText, tokens } from "../../theme/tokens";
 import {
   hidePlayingNotification,
   NOTIFICATION_ACTIONS,
@@ -634,9 +634,7 @@ const CategoryTab = React.memo(function CategoryTab({
     ? customColor || (themeMode === "light" ? "#F2B84B" : theme.primary)
     : theme.surface;
 
-  const textColor = isSelected
-    ? getContrastText(backgroundColor)
-    : theme.text;
+  const textColor = isSelected ? getContrastText(backgroundColor) : theme.text;
 
   return (
     <TouchableOpacity
@@ -686,8 +684,9 @@ const AnimatedListItem = React.memo(function AnimatedListItem({
   shouldAnimate: boolean;
 }) {
   const fadeAnim = useRef(new Animated.Value(shouldAnimate ? 0 : 1)).current;
-  const translateXAnim = useRef(new Animated.Value(shouldAnimate ? 20 : 0))
-    .current;
+  const translateXAnim = useRef(
+    new Animated.Value(shouldAnimate ? 20 : 0),
+  ).current;
 
   useEffect(() => {
     if (!shouldAnimate) return;
@@ -911,9 +910,9 @@ export default function SoundsScreen() {
   }, [textSize]);
 
   // State
-  const [activeSounds, setActiveSounds] = useState<Map<number, ActiveSoundData>>(
-    new Map(),
-  );
+  const [activeSounds, setActiveSounds] = useState<
+    Map<number, ActiveSoundData>
+  >(new Map());
   const [selectedCategory, setSelectedCategory] = useState<
     SoundCategory | "Favourites"
   >(SOUND_CATEGORIES.ALL);
@@ -2072,7 +2071,8 @@ export default function SoundsScreen() {
   // Pan responder for swipe-down to close
   const panResponder = useRef(
     PanResponder.create({
-      onStartShouldSetPanResponder: () => activeSounds.size > 0 || selectedSounds.size > 0,
+      onStartShouldSetPanResponder: () =>
+        activeSounds.size > 0 || selectedSounds.size > 0,
       onMoveShouldSetPanResponder: (_, { dy }) => Math.abs(dy) > 10,
       onPanResponderMove: (_, { dy }) => {
         // Allow swiping down (positive dy)
@@ -2262,42 +2262,59 @@ export default function SoundsScreen() {
           style={[
             styles.proBanner,
             {
-              backgroundColor: themeMode === "light" ? "#F5F0E5" : theme.accent,
-              borderColor: themeMode === "light" ? "#F2B84B" : theme.accentPressed,
+              backgroundColor: themeMode === "light" ? "#FFFFFF" : theme.accent,
+              borderColor:
+                themeMode === "light" ? "#F2B84B" : theme.accentPressed,
               borderWidth: themeMode === "light" ? 2 : 1,
             },
           ]}
         >
           <View style={styles.proBannerLeft}>
-            <Ionicons 
-              name="star" 
-              size={24} 
-              color={themeMode === "light" ? "#F2B84B" : getContrastText(theme.accent)}
+            <Ionicons
+              name="star"
+              size={24}
+              color={
+                themeMode === "light"
+                  ? "#F2B84B"
+                  : getContrastText(theme.accent)
+              }
               style={styles.proBannerIcon}
             />
             <View style={styles.proBannerContent}>
-              <Text 
+              <Text
                 style={[
                   styles.proBannerTitle,
-                  { color: themeMode === "light" ? "#1C1A12" : getContrastText(theme.accent) },
+                  {
+                    color:
+                      themeMode === "light"
+                        ? "#1C1A12"
+                        : getContrastText(theme.accent),
+                  },
                 ]}
               >
                 Go Pro
               </Text>
-              <Text 
+              <Text
                 style={[
                   styles.proBannerSubtitle,
-                  { color: (themeMode === "light" ? "#6B6554" : getContrastText(theme.accent)) + "80" },
+                  {
+                    color:
+                      (themeMode === "light"
+                        ? "#6B6554"
+                        : getContrastText(theme.accent)) + "80",
+                  },
                 ]}
               >
                 All sounds, unlimited mixing
               </Text>
             </View>
           </View>
-          <Ionicons 
-            name="chevron-forward" 
-            size={20} 
-            color={themeMode === "light" ? "#F2B84B" : getContrastText(theme.accent)}
+          <Ionicons
+            name="chevron-forward"
+            size={20}
+            color={
+              themeMode === "light" ? "#F2B84B" : getContrastText(theme.accent)
+            }
           />
         </TouchableOpacity>
       )}
@@ -2439,12 +2456,23 @@ export default function SoundsScreen() {
           ]}
         >
           {/* Drag handle indicator */}
-          <View style={[styles.dragHandle, { backgroundColor: theme.border }]} />
+          <View
+            style={[styles.dragHandle, { backgroundColor: theme.border }]}
+          />
 
           {timerMinutes !== null && (
             <View style={styles.timerDisplay}>
-              <Ionicons name="timer-outline" size={14} color={themeMode === "light" ? "#F2B84B" : theme.primary} />
-              <Text style={[styles.timerText, { color: themeMode === "light" ? "#F2B84B" : theme.primary }]}>
+              <Ionicons
+                name="timer-outline"
+                size={14}
+                color={themeMode === "light" ? "#F2B84B" : theme.primary}
+              />
+              <Text
+                style={[
+                  styles.timerText,
+                  { color: themeMode === "light" ? "#F2B84B" : theme.primary },
+                ]}
+              >
                 {formatTime(timerSeconds)}
               </Text>
             </View>
@@ -2649,7 +2677,10 @@ export default function SoundsScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  bannerContainer: { marginTop: tokens.spacing.md, marginHorizontal: tokens.spacing.lg },
+  bannerContainer: {
+    marginTop: tokens.spacing.md,
+    marginHorizontal: tokens.spacing.lg,
+  },
   proBanner: {
     flexDirection: "row",
     alignItems: "center",
@@ -2694,10 +2725,10 @@ const styles = StyleSheet.create({
     marginTop: tokens.spacing.lg,
     maxHeight: 60,
   },
-  categoryTabsContent: { 
-    paddingHorizontal: tokens.spacing.lg, 
-    gap: tokens.spacing.sm, 
-    alignItems: "center" 
+  categoryTabsContent: {
+    paddingHorizontal: tokens.spacing.lg,
+    gap: tokens.spacing.sm,
+    alignItems: "center",
   },
   soundsList: { flex: 1, padding: tokens.spacing.md },
 
@@ -2730,7 +2761,11 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   soundNameContainer: { flex: 1, minWidth: 0 },
-  soundNameText: { fontSize: 16, fontWeight: "700", marginBottom: tokens.spacing.sm },
+  soundNameText: {
+    fontSize: 16,
+    fontWeight: "700",
+    marginBottom: tokens.spacing.sm,
+  },
   additionalSoundsRow: {
     flexDirection: "row",
     alignItems: "center",

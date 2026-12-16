@@ -7,8 +7,8 @@ import { useNotification } from "@/contexts/notification";
 import { useRevenueCat } from "@/contexts/revenuecat";
 import { useScroll } from "@/contexts/scroll";
 import { themes, useTheme } from "@/contexts/themecontext";
-import { getContrastText, tokens } from "@/theme/tokens";
 import { useToast } from "@/contexts/toast";
+import { getContrastText, tokens } from "@/theme/tokens";
 
 import { Analytics } from "@/utils/analytics";
 import { soundCache } from "@/utils/soundCache";
@@ -255,11 +255,7 @@ export default function SettingsScreen() {
       activeOpacity={0.7}
     >
       <View style={[styles.settingIcon, { backgroundColor: color }]}>
-        <Ionicons
-          name={icon}
-          size={20}
-          color={getContrastText(color)}
-        />
+        <Ionicons name={icon} size={20} color={getContrastText(color)} />
       </View>
       <View style={styles.settingContent}>
         <Text
@@ -757,7 +753,8 @@ export default function SettingsScreen() {
               flexDirection: "row",
               alignItems: "center",
               justifyContent: "space-between",
-              backgroundColor: themeMode === "light" ? "#F5F0E5" : theme.primary,
+              backgroundColor:
+                themeMode === "light" ? "#FFFFFF" : theme.primary,
               borderColor: themeMode === "light" ? "#F2B84B" : theme.secondary,
               borderWidth: themeMode === "light" ? 2 : 1,
               padding: tokens.spacing.lg,
@@ -766,17 +763,26 @@ export default function SettingsScreen() {
               marginHorizontal: tokens.spacing.lg,
             }}
           >
-            <View style={{ flexDirection: "row", alignItems: "center", flex: 1 }}>
-              <Ionicons 
-                name="star" 
-                size={24} 
-                color={themeMode === "light" ? "#F2B84B" : getContrastText(theme.primary)}
+            <View
+              style={{ flexDirection: "row", alignItems: "center", flex: 1 }}
+            >
+              <Ionicons
+                name="star"
+                size={24}
+                color={
+                  themeMode === "light"
+                    ? "#F2B84B"
+                    : getContrastText(theme.primary)
+                }
                 style={{ marginRight: tokens.spacing.md }}
               />
               <View style={{ flex: 1 }}>
                 <Text
                   style={{
-                    color: themeMode === "light" ? "#1C1A12" : getContrastText(theme.primary),
+                    color:
+                      themeMode === "light"
+                        ? "#1C1A12"
+                        : getContrastText(theme.primary),
                     fontSize: 16,
                     fontWeight: "700",
                     marginBottom: 2,
@@ -786,7 +792,10 @@ export default function SettingsScreen() {
                 </Text>
                 <Text
                   style={{
-                    color: (themeMode === "light" ? "#6B6554" : getContrastText(theme.primary)) + "80",
+                    color:
+                      (themeMode === "light"
+                        ? "#6B6554"
+                        : getContrastText(theme.primary)) + "80",
                     fontSize: 13,
                     fontWeight: "400",
                   }}
@@ -795,10 +804,14 @@ export default function SettingsScreen() {
                 </Text>
               </View>
             </View>
-            <Ionicons 
-              name="chevron-forward" 
-              size={20} 
-              color={themeMode === "light" ? "#F2B84B" : getContrastText(theme.primary)}
+            <Ionicons
+              name="chevron-forward"
+              size={20}
+              color={
+                themeMode === "light"
+                  ? "#F2B84B"
+                  : getContrastText(theme.primary)
+              }
             />
           </TouchableOpacity>
         )}
@@ -848,7 +861,9 @@ export default function SettingsScreen() {
               onPress={handleRestorePurchases}
               disabled={isRestoringPurchases}
               style={{
-                backgroundColor: isRestoringPurchases ? theme.primary + "60" : theme.primary,
+                backgroundColor: isRestoringPurchases
+                  ? theme.primary + "60"
+                  : theme.primary,
                 padding: tokens.spacing.md,
                 borderRadius: tokens.radius.tile,
                 alignItems: "center",
@@ -857,7 +872,10 @@ export default function SettingsScreen() {
             >
               {isRestoringPurchases ? (
                 <View style={{ flexDirection: "row", alignItems: "center" }}>
-                  <ActivityIndicator color={getContrastText(theme.primary)} size="small" />
+                  <ActivityIndicator
+                    color={getContrastText(theme.primary)}
+                    size="small"
+                  />
                   <Text
                     style={{
                       color: getContrastText(theme.primary),
