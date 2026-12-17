@@ -358,11 +358,11 @@ export default function SettingsScreen() {
   };
 
   const handleTermsPress = () => {
-    Linking.openURL("https://drowse.space/terms");
+    Linking.openURL("https://nitefold.org/terms");
   };
 
   const handlePrivacyPress = () => {
-    Linking.openURL("https://drowse.space/privacy");
+    Linking.openURL("https://nitefold.org/privacy");
   };
 
   const handleTextSizeChange = async (size: "small" | "normal" | "large") => {
