@@ -1,4 +1,4 @@
-package com.drowse.whitenoiseapp
+package com.nitefold.whitenoiseapp
 import expo.modules.splashscreen.SplashScreenManager
 
 import android.os.Build

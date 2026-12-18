@@ -4,7 +4,7 @@ import "dotenv/config";
 export default ({ config }) => {
   return {
     ...config,
-    scheme: "drowse",
+    scheme: "nitefold",
     extra: {
       ...(config?.extra || {}),
       mixpanelToken: process.env.EXPO_MIXPANEL_TOKEN,

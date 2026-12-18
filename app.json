@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Nitefold",
-    "slug": "WhiteNoiseApp",
+    "slug": "Nitefold",
     "version": "1.0.5",
     "orientation": "portrait",
     "icon": "./assets/images/app-icon.png",
@@ -10,33 +10,27 @@
       "backgroundColor": "#0A0903",
       "resizeMode": "contain"
     },
-    "scheme": "drowse",
+    "scheme": "nitefold",
     "userInterfaceStyle": "dark",
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
       "infoPlist": {
-        "UIBackgroundModes": [
-          "audio"
-        ],
+        "UIBackgroundModes": ["audio"],
         "ITSAppUsesNonExemptEncryption": false
       },
-      "bundleIdentifier": "com.drowse.whitenoiseapp"
+      "bundleIdentifier": "com.nitefold.whitenoiseapp"
     },
     "android": {
-      "package": "com.drowse.whitenoiseapp",
-      "versionCode": 37,
+      "package": "com.nitefold.whitenoiseapp",
+      "versionCode": 38,
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-foreground.png",
         "backgroundColor": "#0A0903"
       },
       "edgeToEdgeEnabled": true,
-      "playStoreUrl": "https://play.google.com/store/apps/details?id=com.drowse.whitenoiseapp",
-      "permissions": [
-        "POST_NOTIFICATIONS",
-        "FOREGROUND_SERVICE",
-        "WAKE_LOCK"
-      ]
+      "playStoreUrl": "https://play.google.com/store/apps/details?id=com.nitefold.whitenoiseapp",
+      "permissions": ["POST_NOTIFICATIONS", "FOREGROUND_SERVICE", "WAKE_LOCK"]
     },
     "web": {
       "bundler": "metro",

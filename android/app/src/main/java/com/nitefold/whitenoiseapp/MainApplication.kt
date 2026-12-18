@@ -1,4 +1,4 @@
-package com.drowse.whitenoiseapp
+package com.nitefold.whitenoiseapp
 
 import android.app.Application
 import android.content.res.Configuration

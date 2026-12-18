@@ -343,7 +343,7 @@ export default function SettingsScreen() {
         const url =
           Platform.OS === "ios"
             ? "itms-apps://apps.apple.com/app/nitefold/XXXXXXX?action=write-review"
-            : "https://play.google.com/store/apps/details?id=com.drowse.whitenoiseapp";
+            : "https://play.google.com/store/apps/details?id=com.nitefold.whitenoiseapp";
         await Linking.openURL(url);
         Analytics.track("Rate App", { action: "opened_store_fallback" });
       } catch (linkError) {
@@ -1385,7 +1385,7 @@ export default function SettingsScreen() {
                 version, and a detailed description of your issue or question.
               </Text>
               <Text style={[styles.aboutDescription, { color: theme.text }]}>
-                Thank you for using White Noise Expo. Your feedback helps us
+                Thank you for using Nitefold. Your feedback helps us
                 improve the app for everyone!
               </Text>
             </View>
